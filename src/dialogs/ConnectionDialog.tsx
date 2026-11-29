@@ -61,6 +61,8 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave 
 
   const port = Number.parseInt(draft.port, 10);
   const isPortValid = port >= 1 && port <= MAX_PORT;
+  const trimmedUser = draft.user.trim();
+  const hasUppercaseUser = trimmedUser !== trimmedUser.toLowerCase();
   const canSave = draft.name.trim() !== '' && draft.host.trim() !== '' && isPortValid;
 
   const handleSubmit = (event: FormEvent) => {
@@ -155,8 +157,14 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave 
               className="input mono"
               placeholder="root"
               value={draft.user}
+              aria-describedby={hasUppercaseUser ? 'connection-user-warning' : undefined}
               onChange={(event) => update('user', event.target.value)}
             />
+            {hasUppercaseUser && (
+              <p id="connection-user-warning" className="field__help field__help--warning" role="status">
+                {messages.dialog.userCaseWarning(trimmedUser.toLowerCase())}
+              </p>
+            )}
           </div>
           <fieldset className="field">
             <legend className="field__label">{messages.dialog.group}</legend>

@@ -88,6 +88,8 @@ export const fr: Messages = {
     authentication: 'Authentification',
     privateKey: 'Clé privée',
     passwordHelp: 'Le mot de passe sera demandé à la connexion, puis gardé dans le trousseau sécurisé du système.',
+    userCaseWarning: (lowercase) =>
+      `Sous Linux, les noms d’utilisateur respectent la casse et sont presque toujours en minuscules. Vouliez-vous dire ${lowercase} ?`,
     agentHelp: 'Utilise les clés chargées dans l’agent SSH (OpenSSH ou Pageant). Rien n’est stocké par SSHelf.',
     cancel: 'Annuler',
     save: 'Enregistrer et se connecter',
