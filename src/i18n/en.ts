@@ -88,6 +88,8 @@ export const en: Messages = {
     authentication: 'Authentication',
     privateKey: 'Private key',
     passwordHelp: 'You will be asked for the password when connecting; it is then kept in the system keychain.',
+    userCaseWarning: (lowercase) =>
+      `Usernames are case-sensitive on Linux and are almost always lowercase. Did you mean ${lowercase}?`,
     agentHelp: 'Uses the keys loaded in your SSH agent (OpenSSH or Pageant). SSHelf stores nothing.',
     cancel: 'Cancel',
     save: 'Save and connect',

@@ -82,6 +82,7 @@ export type Messages = {
     hostPlaceholder: string;
     port: string;
     user: string;
+    userCaseWarning: (lowercase: string) => string;
     group: string;
     authentication: string;
     privateKey: string;
