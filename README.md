@@ -101,7 +101,12 @@ Download the installer for your system from the
 > [!NOTE]
 > Early releases are not code-signed yet.
 > **Windows** shows "Unknown publisher": click *More info*, then *Run anyway*.
-> **macOS** blocks the app on first launch: right-click it, then choose *Open*.
+> **macOS** says it "could not verify" SSHelf on first launch: click *Done*, open
+> *System Settings → Privacy & Security*, scroll down and click *Open Anyway* next to SSHelf.
+>
+> If macOS says SSHelf **"is damaged and can't be opened"** (releases up to 0.3.0), the app is fine:
+> move it to *Applications*, then run `xattr -dr com.apple.quarantine /Applications/SSHelf.app`
+> in Terminal.
 
 ## Roadmap
 
