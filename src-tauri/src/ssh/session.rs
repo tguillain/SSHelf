@@ -25,12 +25,21 @@ pub enum Input {
 #[derive(Default)]
 pub struct SshState {
     sessions: Mutex<HashMap<String, mpsc::UnboundedSender<Input>>>,
+    handles: Mutex<HashMap<String, Arc<Handle<ClientHandler>>>>,
     pending_host_keys: PendingHostKeys,
 }
 
 impl SshState {
     pub(super) fn pending_host_keys(&self) -> PendingHostKeys {
         self.pending_host_keys.clone()
+    }
+
+    pub(super) fn handle(&self, session_id: &str) -> Option<Arc<Handle<ClientHandler>>> {
+        self.handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(session_id)
+            .cloned()
     }
 
     fn send(&self, session_id: &str, input: Input) -> Result<(), String> {
@@ -86,27 +95,38 @@ pub async fn ssh_connect(
     .await?;
 
     let (sender, receiver) = mpsc::unbounded_channel();
+    let handle = Arc::new(handle);
     state
         .sessions
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(request.session_id.clone(), sender);
+    state
+        .handles
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(request.session_id.clone(), handle.clone());
 
     let session_id = request.session_id;
     tauri::async_runtime::spawn(async move {
         let reason = pump(handle, channel, receiver, output).await;
-        app.state::<SshState>()
-            .sessions
+        let ssh = app.state::<SshState>();
+        ssh.sessions
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&session_id);
+        ssh.handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&session_id);
+        app.state::<super::sftp::SftpState>().forget(&session_id);
         let _ = events.send(SessionEvent::Closed { reason });
     });
     Ok(())
 }
 
 async fn pump(
-    handle: Handle<ClientHandler>,
+    handle: Arc<Handle<ClientHandler>>,
     channel: russh::Channel<client::Msg>,
     mut inputs: mpsc::UnboundedReceiver<Input>,
     output: Channel<InvokeResponseBody>,

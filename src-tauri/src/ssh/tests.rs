@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -15,6 +16,7 @@ use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::PendingHostKeys;
 use super::message::Message;
+use super::sftp::{join, list, open_sftp, remove_tree, EntryKind};
 use super::tunnels::{bind_all, supervise};
 use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
 
@@ -35,6 +37,96 @@ fn host_key(name: &str) -> PrivateKey {
 struct TestServer {
     authorized_keys: Arc<Vec<PublicKey>>,
     open_channels: Arc<Mutex<Vec<russh::Channel<Msg>>>>,
+    sftp_root: Option<Arc<PathBuf>>,
+    sftp_channels: Arc<Mutex<Vec<ChannelId>>>,
+}
+
+struct TestSftp {
+    root: Arc<PathBuf>,
+    listings: HashMap<String, Vec<russh_sftp::protocol::File>>,
+}
+
+fn sftp_ok(id: u32) -> russh_sftp::protocol::Status {
+    russh_sftp::protocol::Status {
+        id,
+        status_code: russh_sftp::protocol::StatusCode::Ok,
+        error_message: "Ok".into(),
+        language_tag: "en-US".into(),
+    }
+}
+
+fn io_status(_: std::io::Error) -> russh_sftp::protocol::StatusCode {
+    russh_sftp::protocol::StatusCode::Failure
+}
+
+impl TestSftp {
+    fn local(&self, path: &str) -> PathBuf {
+        self.root.join(path.trim_start_matches('/'))
+    }
+}
+
+impl russh_sftp::server::Handler for TestSftp {
+    type Error = russh_sftp::protocol::StatusCode;
+
+    fn unimplemented(&self) -> Self::Error {
+        russh_sftp::protocol::StatusCode::OpUnsupported
+    }
+
+    async fn realpath(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Name, Self::Error> {
+        let path = if path == "." { "/home".to_string() } else { path };
+        Ok(russh_sftp::protocol::Name { id, files: vec![russh_sftp::protocol::File::dummy(path)] })
+    }
+
+    async fn opendir(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Handle, Self::Error> {
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(self.local(&path)).map_err(io_status)? {
+            let entry = entry.map_err(io_status)?;
+            let metadata = std::fs::symlink_metadata(entry.path()).map_err(io_status)?;
+            files.push(russh_sftp::protocol::File::new(
+                entry.file_name().to_string_lossy().into_owned(),
+                russh_sftp::protocol::FileAttributes::from(&metadata),
+            ));
+        }
+        self.listings.insert(path.clone(), files);
+        Ok(russh_sftp::protocol::Handle { id, handle: path.into() })
+    }
+
+    async fn readdir(&mut self, id: u32, handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Name, Self::Error> {
+        let key = String::from_utf8_lossy(handle.as_bytes()).into_owned();
+        match self.listings.remove(&key) {
+            Some(files) => Ok(russh_sftp::protocol::Name { id, files }),
+            None => Err(russh_sftp::protocol::StatusCode::Eof),
+        }
+    }
+
+    async fn close(&mut self, id: u32, _handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        Ok(sftp_ok(id))
+    }
+
+    async fn stat(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Attrs, Self::Error> {
+        let metadata = std::fs::metadata(self.local(&path)).map_err(io_status)?;
+        Ok(russh_sftp::protocol::Attrs { id, attrs: (&metadata).into() })
+    }
+
+    async fn mkdir(&mut self, id: u32, path: String, _attrs: russh_sftp::protocol::FileAttributes) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        std::fs::create_dir(self.local(&path)).map_err(io_status)?;
+        Ok(sftp_ok(id))
+    }
+
+    async fn rename(&mut self, id: u32, from: String, to: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        std::fs::rename(self.local(&from), self.local(&to)).map_err(io_status)?;
+        Ok(sftp_ok(id))
+    }
+
+    async fn remove(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        std::fs::remove_file(self.local(&path)).map_err(io_status)?;
+        Ok(sftp_ok(id))
+    }
+
+    async fn rmdir(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        std::fs::remove_dir(self.local(&path)).map_err(io_status)?;
+        Ok(sftp_ok(id))
+    }
 }
 
 impl server::Handler for TestServer {
@@ -63,6 +155,22 @@ impl server::Handler for TestServer {
         Ok(())
     }
 
+    async fn subsystem_request(&mut self, channel: ChannelId, name: &str, session: &mut Session) -> Result<(), Self::Error> {
+        let opened = {
+            let mut open = self.open_channels.lock().unwrap_or_else(PoisonError::into_inner);
+            open.iter().position(|candidate| candidate.id() == channel).map(|index| open.remove(index))
+        };
+        match (name, opened, self.sftp_root.clone()) {
+            ("sftp", Some(opened), Some(root)) => {
+                self.sftp_channels.lock().unwrap_or_else(PoisonError::into_inner).push(channel);
+                session.channel_success(channel)?;
+                russh_sftp::server::run(opened.into_stream(), TestSftp { root, listings: HashMap::new() }).await;
+            }
+            _ => session.channel_failure(channel)?,
+        }
+        Ok(())
+    }
+
     async fn shell_request(&mut self, channel: ChannelId, session: &mut Session) -> Result<(), Self::Error> {
         session.channel_success(channel)?;
         session.data(channel, b"bienvenue\r\n".to_vec())?;
@@ -70,6 +178,9 @@ impl server::Handler for TestServer {
     }
 
     async fn data(&mut self, channel: ChannelId, data: &[u8], session: &mut Session) -> Result<(), Self::Error> {
+        if self.sftp_channels.lock().unwrap_or_else(PoisonError::into_inner).contains(&channel) {
+            return Ok(());
+        }
         session.data(channel, data.to_vec())?;
         Ok(())
     }
@@ -100,6 +211,10 @@ impl server::Handler for TestServer {
 }
 
 async fn start_server(host_key_name: &str) -> u16 {
+    start_server_with_sftp(host_key_name, None).await
+}
+
+async fn start_server_with_sftp(host_key_name: &str, sftp_root: Option<PathBuf>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
     let port = listener.local_addr().expect("adresse locale").port();
     let config = Arc::new(server::Config {
@@ -114,6 +229,8 @@ async fn start_server(host_key_name: &str) -> u16 {
             load_public_key(fixture("client_encrypted.pub")).expect("clé publique"),
         ]),
         open_channels: Arc::default(),
+        sftp_root: sftp_root.map(Arc::new),
+        sftp_channels: Arc::default(),
     };
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
@@ -444,4 +561,45 @@ async fn busy_local_port_is_reported_without_blocking_other_tunnels() {
     assert_eq!(listeners.len(), 1);
     assert!(statuses[0].error.is_some(), "le port occupé doit être signalé");
     assert_eq!(statuses[1].error, None);
+}
+
+#[tokio::test]
+async fn sftp_lists_creates_renames_and_deletes() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(home.join("app/logs/old")).expect("arborescence");
+    std::fs::write(home.join("app/logs/old/2025.log"), b"ancien").expect("fichier");
+    std::fs::write(home.join("app/logs/today.log"), b"aujourd'hui").expect("fichier");
+    std::fs::write(home.join("Zeta.txt"), b"zeta").expect("fichier");
+    std::fs::write(home.join(".env"), b"SECRET=1").expect("fichier");
+    std::os::unix::fs::symlink(home.join("app"), home.join("app-link")).expect("lien");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(dir.path().to_path_buf())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+
+    let home_path = sftp.canonicalize(".").await.expect("dossier personnel").to_string();
+    assert_eq!(home_path, "/home");
+
+    let entries = list(&sftp, &home_path).await.expect("liste du dossier");
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, vec!["app", "app-link", ".env", "Zeta.txt"], "dossiers d’abord, puis fichiers, sans tenir compte de la casse");
+    let link = entries.iter().find(|entry| entry.name == "app-link").expect("lien listé");
+    assert_eq!(link.kind, EntryKind::Dir);
+    assert!(link.is_link);
+    let zeta = entries.iter().find(|entry| entry.name == "Zeta.txt").expect("fichier listé");
+    assert_eq!(zeta.size, Some(4));
+    assert_eq!(zeta.path, "/home/Zeta.txt");
+
+    sftp.create_dir(join(&home_path, "new")).await.expect("création du dossier");
+    assert!(home.join("new").is_dir());
+
+    sftp.rename(join(&home_path, "Zeta.txt"), join(&home_path, "new/zeta.txt"))
+        .await
+        .expect("renommage");
+    assert!(home.join("new/zeta.txt").is_file());
+
+    remove_tree(&sftp, &join(&home_path, "app")).await.expect("suppression récursive");
+    assert!(!home.join("app").exists(), "le dossier et tout son contenu doivent disparaître");
+    assert!(home.join("app-link").symlink_metadata().is_ok(), "un lien vers le dossier n’est pas suivi");
 }
