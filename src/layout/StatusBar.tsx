@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { describeAuth } from '../connections/environments';
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
@@ -15,6 +16,7 @@ type StatusBarProps = {
   updateState: UpdateState;
   onInstallUpdate: () => void;
   onOpenSettings: () => void;
+  tunnels: ReactNode;
 };
 
 export const StatusBar = ({
@@ -25,6 +27,7 @@ export const StatusBar = ({
   updateState,
   onInstallUpdate,
   onOpenSettings,
+  tunnels,
 }: StatusBarProps) => {
   const { locale, messages, setLocale } = useI18n();
 
@@ -49,6 +52,7 @@ export const StatusBar = ({
     <span>{messages.status.savedServers(connectionCount)}</span>
     <span className="statusbar__extra">UTF-8</span>
     <span className="statusbar__extra">xterm-256color</span>
+    {tunnels}
     <UpdateButton state={updateState} onInstall={onInstallUpdate} />
     <button
       type="button"

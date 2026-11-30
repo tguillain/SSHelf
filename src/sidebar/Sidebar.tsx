@@ -3,6 +3,7 @@ import { ENVIRONMENT_ORDER } from '../connections/environments';
 import type { Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
+import type { TunnelStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
 import { searchShortcut } from '../ui/platform';
 import { ConnectionRow } from './ConnectionRow';
@@ -12,12 +13,14 @@ type SidebarProps = {
   activeConnectionId: string | null;
   searchRef: RefObject<HTMLInputElement | null>;
   statusOf: (connectionId: string) => SessionStatus | null;
+  tunnelStatusOf: (connectionId: string) => TunnelStatus | null;
   importMessage: string | null;
   onOpen: (connectionId: string) => void;
   onOpenNew: (connectionId: string) => void;
   onDelete: (connectionId: string) => void;
   onEdit: (connection: Connection) => void;
   onDuplicate: (connection: Connection) => void;
+  onToggleTunnels: (connection: Connection) => void;
   onNew: () => void;
   onImport: () => void;
 };
@@ -30,12 +33,14 @@ export const Sidebar = ({
   activeConnectionId,
   searchRef,
   statusOf,
+  tunnelStatusOf,
   importMessage,
   onOpen,
   onOpenNew,
   onDelete,
   onEdit,
   onDuplicate,
+  onToggleTunnels,
   onNew,
   onImport,
 }: SidebarProps) => {
@@ -99,12 +104,14 @@ export const Sidebar = ({
                     key={connection.id}
                     connection={connection}
                     status={statusOf(connection.id)}
+                    tunnelStatus={tunnelStatusOf(connection.id)}
                     isActive={connection.id === activeConnectionId}
                     onOpen={() => onOpen(connection.id)}
                     onOpenNew={() => onOpenNew(connection.id)}
                     onDelete={() => onDelete(connection.id)}
                     onEdit={() => onEdit(connection)}
                     onDuplicate={() => onDuplicate(connection)}
+                    onToggleTunnels={() => onToggleTunnels(connection)}
                   />
                 ))}
             </div>

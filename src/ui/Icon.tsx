@@ -17,9 +17,18 @@ export type IconName =
   | 'maximize'
   | 'key'
   | 'edit'
-  | 'copy';
+  | 'copy'
+  | 'tunnel'
+  | 'check';
 
 const PATHS: Record<IconName, ReactNode> = {
+  check: <path d="M5 12l5 5 9-10" />,
+  tunnel: (
+    <>
+      <path d="M4 8h14l-3-3" />
+      <path d="M20 16H6l3 3" />
+    </>
+  ),
   terminal: (
     <>
       <path d="M5 7l5 5-5 5" />

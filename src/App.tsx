@@ -3,6 +3,7 @@ import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from 
 import { fromImportedHost } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
 import { useConnections } from './connections/useConnections';
+import { formatBackendMessage } from './i18n/backendMessage';
 import { useI18n } from './i18n/useI18n';
 import { ConnectionDialog, type DialogMode } from './dialogs/ConnectionDialog';
 import { SettingsDialog } from './dialogs/SettingsDialog';
@@ -17,6 +18,10 @@ import { matchShortcut } from './terminal/shortcuts';
 import { TerminalPane } from './terminal/TerminalPane';
 import { useFontSize } from './terminal/useFontSize';
 import { isMac } from './ui/platform';
+import { HostKeyPrompt } from './terminal/HostKeyPrompt';
+import { SecretPrompt } from './terminal/SecretPrompt';
+import { TunnelsBadge } from './tunnels/TunnelsBadge';
+import { useTunnels } from './tunnels/useTunnels';
 import { useUpdater } from './updates/useUpdater';
 
 const RECENT_COUNT = 3;
@@ -35,6 +40,7 @@ export const App = () => {
   const { locale, messages } = useI18n();
   const { fontSize, zoomIn, zoomOut, resetZoom } = useFontSize();
   const updater = useUpdater();
+  const tunnels = useTunnels();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -126,7 +132,23 @@ export const App = () => {
   const handleDuplicate = (connection: Connection) =>
     setDialog({ mode: 'create', initial: { ...connection, name: messages.connectionRow.copyName(connection.name) } });
 
+  const handleToggleTunnels = (connection: Connection) => {
+    const run = tunnels.runs[connection.id];
+    if (run && run.status !== 'failed') {
+      tunnels.stop(connection.id);
+      return;
+    }
+    void tunnels.start(connection);
+  };
+
+  const promptedTunnel = Object.entries(tunnels.runs).find(([, run]) => run.prompt !== null);
+  const promptedConnection = promptedTunnel ? connectionsById.get(promptedTunnel[0]) ?? null : null;
+  const tunnelPrompt = promptedTunnel?.[1].prompt ?? null;
+
   const handleDelete = (connectionId: string) => {
+    if (tunnels.runs[connectionId]) {
+      tunnels.stop(connectionId);
+    }
     sessions.closeConnection(connectionId);
     removeConnection(connectionId);
   };
@@ -144,12 +166,14 @@ export const App = () => {
           activeConnectionId={activeSession?.connectionId ?? null}
           searchRef={searchRef}
           statusOf={sessions.statusOfConnection}
+          tunnelStatusOf={(connectionId) => tunnels.runs[connectionId]?.status ?? null}
           importMessage={importMessage}
           onOpen={sessions.open}
           onOpenNew={sessions.openNew}
           onDelete={handleDelete}
           onEdit={handleEdit}
           onDuplicate={handleDuplicate}
+          onToggleTunnels={handleToggleTunnels}
           onNew={openCreateDialog}
           onImport={handleImport}
         />
@@ -202,6 +226,14 @@ export const App = () => {
             updateState={updater.state}
             onInstallUpdate={updater.install}
             onOpenSettings={() => setSettingsOpen(true)}
+            tunnels={
+              <TunnelsBadge
+                runs={tunnels.runs}
+                connectionsById={connectionsById}
+                onStop={tunnels.stop}
+                onRetry={(connection) => void tunnels.start(connection)}
+              />
+            }
           />
         </main>
       </div>
@@ -213,6 +245,26 @@ export const App = () => {
           onCancel={() => setDialog(null)}
           onSave={handleSave}
         />
+      )}
+      {promptedConnection && tunnelPrompt && (
+        <div className="overlay">
+          {tunnelPrompt.kind === 'hostKey' ? (
+            <HostKeyPrompt
+              connection={promptedConnection}
+              algorithm={tunnelPrompt.algorithm}
+              fingerprint={tunnelPrompt.fingerprint}
+              onAnswer={(accept) => tunnels.answerHostKey(promptedConnection.id, accept)}
+            />
+          ) : (
+            <SecretPrompt
+              key={formatBackendMessage(messages.backend, tunnelPrompt.message)}
+              secretKind={tunnelPrompt.secretKind}
+              message={formatBackendMessage(messages.backend, tunnelPrompt.message)}
+              onSubmit={(secret, remember) => void tunnels.start(promptedConnection, secret, remember)}
+              onCancel={() => tunnels.cancel(promptedConnection.id)}
+            />
+          )}
+        </div>
       )}
       {isSettingsOpen && (
         <SettingsDialog

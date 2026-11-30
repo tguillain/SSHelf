@@ -3,18 +3,21 @@ import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connect
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
+import type { TunnelStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
 import { modifierKey } from '../ui/platform';
 
 type ConnectionRowProps = {
   connection: Connection;
   status: SessionStatus | null;
+  tunnelStatus: TunnelStatus | null;
   isActive: boolean;
   onOpen: () => void;
   onOpenNew: () => void;
   onDelete: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
+  onToggleTunnels: () => void;
 };
 
 const CONFIRM_TIMEOUT_MS = 3000;
@@ -22,12 +25,14 @@ const CONFIRM_TIMEOUT_MS = 3000;
 export const ConnectionRow = ({
   connection,
   status,
+  tunnelStatus,
   isActive,
   onOpen,
   onOpenNew,
   onDelete,
   onEdit,
   onDuplicate,
+  onToggleTunnels,
 }: ConnectionRowProps) => {
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const { messages } = useI18n();
@@ -73,6 +78,18 @@ export const ConnectionRow = ({
           </>
         )}
       </button>
+      {!isConfirmingDelete && (connection.tunnels?.length ?? 0) > 0 && (
+        <button
+          type="button"
+          className={`connection__action connection__tunnel${tunnelStatus ? ` connection__tunnel--${tunnelStatus}` : ''}`}
+          onClick={onToggleTunnels}
+          aria-label={messages.connectionRow.tunnels(connection.name)}
+          aria-pressed={tunnelStatus === 'on' || tunnelStatus === 'connecting'}
+          title={messages.connectionRow.tunnelStates[tunnelStatus ?? 'off']}
+        >
+          <Icon name={tunnelStatus === 'connecting' ? 'spinner' : 'tunnel'} size={14} className={tunnelStatus === 'connecting' ? 'spin' : undefined} />
+        </button>
+      )}
       {!isConfirmingDelete && (
         <>
           {status && (

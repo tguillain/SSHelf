@@ -66,3 +66,22 @@ export const sshClose = (sessionId: string) => invoke<void>('ssh_close', { sessi
 
 export const sshAnswerHostKey = (sessionId: string, accept: boolean) =>
   invoke<void>('ssh_answer_host_key', { sessionId, accept });
+
+export type ForwardStatus = {
+  tunnelId: string;
+  localPort: number;
+  error: string | null;
+};
+
+export type TunnelStartRequest = {
+  connection: Connection;
+  secret: string | null;
+  rememberSecret: boolean;
+};
+
+export const tunnelHostKeySessionId = (connectionId: string) => `tunnel:${connectionId}`;
+
+export const tunnelStart = (request: TunnelStartRequest, events: Channel<SessionEvent>) =>
+  invoke<ForwardStatus[]>('tunnel_start', { request, events });
+
+export const tunnelStop = (connectionId: string) => invoke<void>('tunnel_stop', { connectionId });

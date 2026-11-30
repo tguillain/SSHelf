@@ -85,6 +85,20 @@ export type Messages = {
     copyName: (name: string) => string;
     newSession: (name: string) => string;
     newSessionTitle: (modifier: string) => string;
+    tunnels: (name: string) => string;
+    tunnelStates: Record<'off' | 'connecting' | 'on' | 'failed', string>;
+  };
+  tunnels: {
+    count: (count: number) => string;
+    listTitle: string;
+    copyAddress: (address: string) => string;
+    copied: string;
+    stop: (name: string) => string;
+    stopLabel: string;
+    retryLabel: string;
+    failed: (name: string) => string;
+    portFailed: (port: number, detail: string) => string;
+    via: (name: string, target: string) => string;
   };
   environments: Record<Environment, { name: string; badge: string }>;
   auth: {
@@ -109,6 +123,17 @@ export type Messages = {
     privateKey: string;
     passwordHelp: string;
     agentHelp: string;
+    tunnels: string;
+    tunnelsHelp: string;
+    tunnelLocal: string;
+    tunnelRemote: string;
+    tunnelRemotePort: string;
+    tunnelLocalPortLabel: (index: number) => string;
+    tunnelRemoteHostLabel: (index: number) => string;
+    tunnelRemotePortLabel: (index: number) => string;
+    addTunnel: string;
+    removeTunnel: (index: number) => string;
+    tunnelDuplicatePort: (port: number) => string;
     cancel: string;
     save: string;
     update: string;
