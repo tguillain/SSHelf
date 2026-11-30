@@ -13,6 +13,7 @@ import type { Connection } from '../connections/types';
 import { formatBackendMessage, type BackendMessage } from '../i18n/backendMessage';
 import type { Messages } from '../i18n/types';
 import type { SessionStatus } from '../sessions/useSessions';
+import { authFailureHints } from './authHints';
 
 const paint = (code: string) => (text: string) => `\x1b[${code}m${text}\x1b[0m`;
 const dim = paint('90');
@@ -62,9 +63,18 @@ export const createSshSession = (
     callbacks.onStatus(next);
   };
 
-  const showClosed = (message: string, colorize: (text: string) => string) => {
+  const showClosed = (message: string, colorize: (text: string) => string, hints: string[] = []) => {
     sessionId = null;
-    terminal.write(NEWLINE + colorize(message) + NEWLINE + dim(callbacks.messages().terminal.retryHint) + NEWLINE);
+    const help =
+      hints.length > 0
+        ? dim(callbacks.messages().terminal.authHelp.title) +
+          NEWLINE +
+          hints.map((hint) => dim(`  • ${hint}`)).join(NEWLINE) +
+          NEWLINE
+        : '';
+    terminal.write(
+      NEWLINE + colorize(message) + NEWLINE + help + dim(callbacks.messages().terminal.retryHint) + NEWLINE,
+    );
     setPhase('closed');
   };
 
@@ -132,7 +142,8 @@ export const createSshSession = (
         });
         return;
       }
-      showClosed(`✗ ${describe(error.message)}`, red);
+      const hints = error.code === 'authFailed' ? authFailureHints(error.message, callbacks.messages().terminal.authHelp) : [];
+      showClosed(`✗ ${describe(error.message)}`, red, hints);
     }
   };
 

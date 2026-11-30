@@ -49,7 +49,7 @@ export const fr: Messages = {
   },
   connectionRow: {
     states: { connecting: 'Connexion en cours', connected: 'Session ouverte', closed: 'Session déconnectée' },
-    connectTo: (address) => `Se connecter à ${address} (Ctrl+clic : nouvelle session)`,
+    connectTo: (address, modifier) => `Se connecter à ${address} (${modifier}+clic : nouvelle session)`,
     delete: (name) => `Supprimer ${name}`,
     confirmDelete: (name) => `Confirmer la suppression de ${name}`,
     deleteTitle: 'Supprimer',
@@ -61,7 +61,7 @@ export const fr: Messages = {
     duplicateTitle: 'Dupliquer',
     copyName: (name) => `${name} (copie)`,
     newSession: (name) => `Ouvrir une autre session sur ${name}`,
-    newSessionTitle: 'Nouvelle session (Ctrl+clic)',
+    newSessionTitle: (modifier) => `Nouvelle session (${modifier}+clic)`,
   },
   environments: {
     prod: { name: 'Production', badge: 'PROD' },
@@ -99,6 +99,18 @@ export const fr: Messages = {
     productionWarning: 'Serveur de production — les commandes s’exécutent en direct',
     retryHint: 'Appuyez sur Entrée pour vous reconnecter.',
     cancelled: 'Connexion annulée',
+    authHelp: {
+      title: 'Causes fréquentes :',
+      username: (user) => `Le nom d’utilisateur : « ${user} » est-il exactement le nom du compte sur le serveur ?`,
+      usernameCase: (user, lowercase) =>
+        `Le nom d’utilisateur : « ${user} » contient des majuscules, or sous Linux les noms respectent la casse. Vouliez-vous dire « ${lowercase} » ?`,
+      authorizedKey: (keyName, user) =>
+        `La clé publique ~/.ssh/${keyName}.pub n’est pas dans ~/.ssh/authorized_keys de ${user} sur le serveur.`,
+      authorizedKeyAgent: (user) =>
+        `Aucune clé publique de l’agent n’est dans ~/.ssh/authorized_keys de ${user} sur le serveur.`,
+      otherKey: 'Le serveur attend une autre clé : choisissez-la en modifiant la connexion.',
+      agentEmpty: 'L’agent n’a aucune clé chargée : vérifiez avec ssh-add -l dans un terminal.',
+    },
     searchPlaceholder: 'Rechercher dans le terminal',
     searchPrevious: 'Résultat précédent (Maj+Entrée)',
     searchNext: 'Résultat suivant (Entrée)',
