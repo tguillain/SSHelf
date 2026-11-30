@@ -5,18 +5,19 @@ import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { ENVIRONMENT_COLORS, formatAddress } from '../connections/environments';
+import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connections/environments';
 import type { Connection } from '../connections/types';
 import { formatBackendMessage } from '../i18n/backendMessage';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
+import { useSettings } from '../settings/useSettings';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
 import { SecretPrompt } from './SecretPrompt';
 import { matchShortcut } from './shortcuts';
 import { createSshSession, type SessionPrompt, type SshSession } from './sshSession';
-import { TERMINAL_FONT, TERMINAL_THEME } from './terminalTheme';
+import { TERMINAL_FONT, TERMINAL_THEMES } from './terminalTheme';
 import { TerminalSearch, type SearchDirection } from './TerminalSearch';
 
 type TerminalPaneProps = {
@@ -56,6 +57,9 @@ export const TerminalPane = ({
   const fontSizeRef = useRef(fontSize);
   const { messages } = useI18n();
   const messagesRef = useRef(messages);
+  const { settings, resolvedTheme } = useSettings();
+  const settingsRef = useRef(settings);
+  const themeRef = useRef(resolvedTheme);
   const [prompt, setPrompt] = useState<SessionPrompt | null>(null);
   const [isSearchOpen, setSearchOpen] = useState(false);
 
@@ -72,6 +76,18 @@ export const TerminalPane = ({
   }, [connection]);
 
   useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    themeRef.current = resolvedTheme;
+    const terminal = terminalRef.current;
+    if (terminal) {
+      terminal.options.theme = TERMINAL_THEMES[resolvedTheme];
+    }
+  }, [resolvedTheme]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return;
@@ -83,7 +99,7 @@ export const TerminalPane = ({
       cursorBlink: true,
       cursorStyle: 'block',
       scrollback: 10000,
-      theme: TERMINAL_THEME,
+      theme: TERMINAL_THEMES[themeRef.current],
     });
     const fit = new FitAddon();
     const search = new SearchAddon();
@@ -123,12 +139,15 @@ export const TerminalPane = ({
     });
 
     const handleMouseUp = () => {
-      if (terminal.hasSelection()) {
+      if (settingsRef.current.copyOnSelect && terminal.hasSelection()) {
         copySelection(terminal);
       }
     };
     const handleContextMenu = (event: MouseEvent) => {
       event.preventDefault();
+      if (!settingsRef.current.rightClickPaste) {
+        return;
+      }
       if (terminal.hasSelection()) {
         copySelection(terminal);
         terminal.clearSelection();
@@ -219,7 +238,7 @@ export const TerminalPane = ({
     >
       {showHeader && (
         <button type="button" className="pane__header" onClick={onFocus}>
-          <span className="badge" style={{ color, background: `${color}24` }}>
+          <span className="badge" style={{ color, background: ENVIRONMENT_TINTS[connection.environment] }}>
             {messages.environments[connection.environment].badge}
           </span>
           <span className="pane__name">{label}</span>

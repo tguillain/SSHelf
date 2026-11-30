@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ENVIRONMENT_COLORS, formatAddress } from '../connections/environments';
+import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connections/environments';
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
@@ -59,7 +59,7 @@ export const ConnectionRow = ({
         onAuxClick={(event) => event.button === 1 && onOpenNew()}
         title={messages.connectionRow.connectTo(address, modifierKey)}
       >
-        <span className="connection__icon" style={{ color, background: `${color}1F` }}>
+        <span className="connection__icon" style={{ color, background: ENVIRONMENT_TINTS[connection.environment] }}>
           <Icon name="server" size={15} />
         </span>
         <span className="connection__text">

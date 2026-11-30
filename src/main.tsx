@@ -7,6 +7,7 @@ import '@xterm/xterm/css/xterm.css';
 import './styles.css';
 import { App } from './App';
 import { LocaleProvider } from './i18n/LocaleProvider';
+import { SettingsProvider } from './settings/SettingsProvider';
 
 const root = document.getElementById('root');
 
@@ -14,7 +15,9 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <LocaleProvider>
-        <App />
+        <SettingsProvider>
+          <App />
+        </SettingsProvider>
       </LocaleProvider>
     </StrictMode>,
   );
