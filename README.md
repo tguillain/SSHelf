@@ -28,7 +28,7 @@ Typing `ssh deploy@web-prod-02 -p 2222` for the hundredth time, juggling ten ter
 double-checking you're really on staging before running that command…
 SSHelf puts all of that on a shelf.
 
-- **Genuinely lightweight**: a **2.4 MB** installer and around **30 MB of memory** at startup.
+- **Genuinely lightweight**: an installer of **about 3 MB** and around **30 MB of memory** at startup.
   No Electron, no bundled 150 MB browser: SSHelf uses the operating system's own WebView.
 - **An SSH engine written in Rust**: connections go through [russh](https://github.com/Eugeny/russh),
   a native SSH implementation, with no dependency on OpenSSH or PuTTY.
@@ -42,6 +42,8 @@ SSHelf puts all of that on a shelf.
 - **Instant search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>) to find one server among dozens.
 - **Import from `~/.ssh/config`**: bring your existing hosts in with one click.
 - **Edit or duplicate** a saved connection: perfect for `web-01`, `web-02`, `web-03`…
+- **Username check**: a warning if a username has capital letters, since Linux usernames are
+  case-sensitive and almost always lowercase.
 
 ### Many sessions, one window
 - Each connection opens in its own **tab**; middle-click to close it.
@@ -64,6 +66,13 @@ SSHelf puts all of that on a shelf.
 - Authentication by **password**, **private key** (encrypted or not) or **SSH agent**
   (OpenSSH, Pageant).
 - **Warning banner** on production servers, so you always know where you're typing.
+- **Errors that point to the fix**: when a server refuses your key, SSHelf lists the likely causes
+  (the username, the key missing from the server's `authorized_keys`, a different key expected).
+
+### At home on every system
+- On **macOS**, the window uses the native red, yellow and green buttons and a centred title, and
+  shortcuts are shown with <kbd>⌘</kbd>.
+- On **Windows** and **Linux**, a compact title bar with its own window buttons.
 
 ### Always up to date
 - SSHelf checks for new versions on startup and **updates itself in one click**.
@@ -101,7 +110,7 @@ Download the installer for your system from the
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
 > [!NOTE]
-> Early releases are not code-signed yet.
+> Installers are not signed with a publisher certificate yet.
 > **Windows** shows "Unknown publisher": click *More info*, then *Run anyway*.
 > **macOS** says it "could not verify" SSHelf on first launch: click *Done*, open
 > *System Settings → Privacy & Security*, scroll down and click *Open Anyway* next to SSHelf.
@@ -115,12 +124,13 @@ Download the installer for your system from the
 SSHelf is just getting started. Here's what's next:
 
 - [x] English interface
-- [ ] Full command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
+- [ ] Full command palette (<kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
 - [ ] Drag-and-drop **SFTP** file transfer
 - [ ] **Tunnels** and port forwarding
 - [ ] Light theme and a settings page
 - [x] Automatic updates
-- [ ] Code-signed installers
+- [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts
+- [ ] Notarized macOS app and signed Windows installers (no first-launch warning)
 - [ ] Jump hosts (ProxyJump)
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
@@ -156,12 +166,16 @@ npm run tauri dev
 
 ### Releasing a version
 
-1. Bump the version in `package.json` and `src-tauri/tauri.conf.json`.
-2. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`,
+   plus the matching lines in `package-lock.json` and `src-tauri/Cargo.lock`.
+2. Push a tag: `git tag -a vX.Y.Z -m "SSHelf X.Y.Z" && git push origin main vX.Y.Z`.
 3. GitHub Actions runs the tests, creates a single draft release, builds the installers for all
    three platforms into it, then checks the release is complete (one release for the tag, and an
    update entry with its file for every platform). Once that check passes, publish the draft from
    the *Releases* tab.
+
+The release notes are written automatically from the pull requests merged since the previous tag,
+so give pull requests titles that make sense to users.
 
 Update packages are signed: the repository needs a `TAURI_SIGNING_PRIVATE_KEY` secret holding the
 private key whose public half is in `src-tauri/tauri.conf.json`. Local builds don't need it.
