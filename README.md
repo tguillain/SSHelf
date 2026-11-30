@@ -158,8 +158,10 @@ npm run tauri dev
 
 1. Bump the version in `package.json` and `src-tauri/tauri.conf.json`.
 2. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`.
-3. GitHub Actions runs the tests, builds the installers for all three platforms and prepares
-   a draft release, ready to publish from the *Releases* tab.
+3. GitHub Actions runs the tests, creates a single draft release, builds the installers for all
+   three platforms into it, then checks the release is complete (one release for the tag, and an
+   update entry with its file for every platform). Once that check passes, publish the draft from
+   the *Releases* tab.
 
 Update packages are signed: the repository needs a `TAURI_SIGNING_PRIVATE_KEY` secret holding the
 private key whose public half is in `src-tauri/tauri.conf.json`. Local builds don't need it.

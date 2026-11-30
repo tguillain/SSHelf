@@ -26,8 +26,33 @@ jobs:
       - run: cargo test
         working-directory: src-tauri
 
-  build:
+  create-release:
     needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" \
+              -f name="SSHelf $TAG" \
+              -f body="SSHelf $TAG installers for Windows, macOS and Linux." \
+              -F draft=true \
+              -F prerelease=false \
+              --jq .id)
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -65,9 +90,46 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
+          releaseId: ${{ needs.create-release.outputs.id }}
           tagName: ${{ github.ref_name }}
-          releaseName: SSHelf ${{ github.ref_name }}
-          releaseBody: SSHelf ${{ github.ref_name }} installers for Windows, macOS and Linux.
-          releaseDraft: true
-          prerelease: false
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+  verify-release:
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
+        run: |
+          set -euo pipefail
+          count=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | wc -l)
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Expected exactly one release for $TAG, found $count"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[].name' | sort > assets.txt
+          echo "Release assets:"; cat assets.txt
+          latest_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            --jq '.assets[] | select(.name == "latest.json") | .id')
+          if [ -z "$latest_id" ]; then
+            echo "::error::latest.json is missing from the release"
+            exit 1
+          fi
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$latest_id" > latest.json
+          status=0
+          for platform in windows-x86_64 darwin-aarch64 darwin-x86_64 linux-x86_64; do
+            if ! jq -e --arg p "$platform" '.platforms[$p]' latest.json > /dev/null; then
+              echo "::error::latest.json has no $platform entry"
+              status=1
+            fi
+          done
+          for file in $(jq -r '.platforms[].url | split("/") | last' latest.json | sort -u); do
+            if ! grep -qx "$file" assets.txt; then
+              echo "::error::latest.json points to $file, which is not in the release"
+              status=1
+            fi
+          done
+          exit $status
