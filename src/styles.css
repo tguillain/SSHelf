@@ -125,6 +125,18 @@ select:focus-visible {
   border-bottom: 1px solid var(--border);
 }
 
+.titlebar--mac {
+  position: relative;
+  padding-left: 80px;
+}
+
+.titlebar--mac .titlebar__subtitle {
+  position: absolute;
+  left: 50%;
+  max-width: calc(100% - 200px);
+  transform: translateX(-50%);
+}
+
 .titlebar__brand {
   display: flex;
   align-items: center;
