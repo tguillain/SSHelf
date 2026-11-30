@@ -32,6 +32,17 @@ pub struct Connection {
     pub environment: Environment,
     pub auth: AuthMethod,
     pub key_name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tunnels: Vec<Tunnel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Tunnel {
+    pub id: String,
+    pub local_port: u16,
+    pub remote_host: String,
+    pub remote_port: u16,
 }
 
 fn store_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -70,6 +81,17 @@ mod tests {
         assert_eq!(connection.environment, Environment::Prod);
         assert_eq!(connection.auth, AuthMethod::Key);
         assert_eq!(connection.port, 2222);
+        assert_eq!(serde_json::to_string(&connection).unwrap(), json);
+        assert!(connection.tunnels.is_empty());
+    }
+
+    #[test]
+    fn tunnels_round_trip_with_camel_case_fields() {
+        let json = r#"{"id":"1","name":"vps","user":"thomas","host":"2.24.46.20","port":22,"environment":"perso","auth":"key","keyName":"id_ed25519","tunnels":[{"id":"t1","localPort":5432,"remoteHost":"localhost","remotePort":5432}]}"#;
+        let connection: Connection = serde_json::from_str(json).unwrap();
+        assert_eq!(connection.tunnels.len(), 1);
+        assert_eq!(connection.tunnels[0].local_port, 5432);
+        assert_eq!(connection.tunnels[0].remote_host, "localhost");
         assert_eq!(serde_json::to_string(&connection).unwrap(), json);
     }
 }

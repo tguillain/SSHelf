@@ -29,6 +29,10 @@ pub struct SshState {
 }
 
 impl SshState {
+    pub(super) fn pending_host_keys(&self) -> PendingHostKeys {
+        self.pending_host_keys.clone()
+    }
+
     fn send(&self, session_id: &str, input: Input) -> Result<(), String> {
         let sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
         let sender = sessions

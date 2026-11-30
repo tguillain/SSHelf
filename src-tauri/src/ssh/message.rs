@@ -72,6 +72,7 @@ pub enum Message {
     ConnectionLost,
     SessionEnded,
     SessionClosed,
+    TunnelsStopped,
 }
 
 #[cfg(test)]

@@ -883,7 +883,8 @@ select:focus-visible {
   color: var(--faint);
   font-size: 12px;
   white-space: nowrap;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .statusbar__state {
@@ -923,6 +924,7 @@ select:focus-visible {
 .dialog {
   width: 100%;
   max-width: 540px;
+  max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
   background: var(--raised);
@@ -951,7 +953,35 @@ select:focus-visible {
   flex-direction: column;
   gap: 14px;
   padding: 18px 20px;
+  overflow-y: auto;
 }
+
+.tunnels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tunnels__row {
+  display: grid;
+  grid-template-columns: 136px 14px minmax(0, 1fr) 72px 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.tunnels__row--head {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.tunnels__arrow {
+  color: var(--faint);
+}
+
+.tunnels__footer {
+  display: flex;
+}
+
 
 .dialog__footer {
   display: flex;
@@ -1182,6 +1212,102 @@ select:focus-visible {
   border-color: var(--text-soft);
 }
 
+.tunnels-badge {
+  position: relative;
+}
+
+.tunnels-badge__button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tunnels-badge__button--failed {
+  background: var(--red-tint);
+  color: var(--red);
+}
+
+.tunnels-badge__panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: 320px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px var(--shadow);
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.tunnels-badge__group + .tunnels-badge__group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.tunnels-badge__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 2px 8px;
+}
+
+.tunnels-badge__name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tunnels-badge__action {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.tunnels-badge__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 8px;
+}
+
+.tunnels-badge__address {
+  color: var(--text);
+}
+
+.tunnels-badge__target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tunnels-badge__copy {
+  width: 26px;
+  height: 26px;
+}
+
+.tunnels-badge__error {
+  margin: 2px 8px 4px;
+  color: var(--red);
+  line-height: 1.45;
+}
+
 .statusbar__settings {
   display: flex;
   align-items: center;
@@ -1255,6 +1381,20 @@ select:focus-visible {
   border-radius: 6px;
   background: none;
   color: var(--faint);
+}
+
+.connection__tunnel--connecting,
+.connection__tunnel--on,
+.connection__tunnel--failed {
+  display: flex;
+}
+
+.connection__tunnel--on {
+  color: var(--green);
+}
+
+.connection__tunnel--failed {
+  color: var(--red);
 }
 
 .connection:hover .connection__action,

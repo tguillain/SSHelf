@@ -11,6 +11,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .manage(ssh::SshState::default())
+        .manage(ssh::TunnelState::default())
         .setup(|app| {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -28,7 +29,9 @@ pub fn run() {
             ssh::session::ssh_write,
             ssh::session::ssh_resize,
             ssh::session::ssh_close,
-            ssh::session::ssh_answer_host_key
+            ssh::session::ssh_answer_host_key,
+            ssh::tunnels::tunnel_start,
+            ssh::tunnels::tunnel_stop
         ])
         .run(tauri::generate_context!())
         .expect("failed to start SSHelf");

@@ -11,4 +11,5 @@ export const fromImportedHost = (host: ImportedHost): Connection => ({
   environment: 'perso',
   auth: host.identityFile ? 'key' : 'agent',
   keyName: host.identityFile ? keyNameFromPath(host.identityFile) : 'id_ed25519',
+  tunnels: [],
 });

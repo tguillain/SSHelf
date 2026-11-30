@@ -1,0 +1,144 @@
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
+import { useEffect, useRef, useState } from 'react';
+import type { Connection } from '../connections/types';
+import { formatBackendMessage } from '../i18n/backendMessage';
+import { useI18n } from '../i18n/useI18n';
+import { Icon } from '../ui/Icon';
+import type { TunnelRun } from './useTunnels';
+
+type TunnelsBadgeProps = {
+  runs: Record<string, TunnelRun>;
+  connectionsById: Map<string, Connection>;
+  onStop: (connectionId: string) => void;
+  onRetry: (connection: Connection) => void;
+};
+
+const COPIED_MS = 1500;
+
+export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: TunnelsBadgeProps) => {
+  const { messages } = useI18n();
+  const [isOpen, setOpen] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const entries = Object.entries(runs);
+  const openCount = entries.reduce(
+    (total, [, run]) => total + (run.status === 'on' ? run.forwards.filter((forward) => forward.error === null).length : 0),
+    0,
+  );
+  const hasFailure = entries.some(
+    ([, run]) => run.status === 'failed' || run.forwards.some((forward) => forward.error !== null),
+  );
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handlePointer = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    window.addEventListener('mousedown', handlePointer);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handlePointer);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const timer = window.setTimeout(() => setCopied(null), COPIED_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  if (entries.length === 0) {
+    return null;
+  }
+
+  const copy = (address: string) => {
+    writeText(address)
+      .then(() => setCopied(address))
+      .catch((error: unknown) => console.warn('Clipboard write failed', error));
+  };
+
+  return (
+    <div className="tunnels-badge" ref={rootRef}>
+      <button
+        type="button"
+        className={`tunnels-badge__button${hasFailure ? ' tunnels-badge__button--failed' : ''}`}
+        aria-expanded={isOpen}
+        onClick={() => setOpen((open) => !open)}
+      >
+        <Icon name={hasFailure ? 'warning' : 'tunnel'} size={13} />
+        {messages.tunnels.count(openCount)}
+      </button>
+      {isOpen && (
+        <div className="tunnels-badge__panel" role="dialog" aria-label={messages.tunnels.listTitle}>
+          {entries.map(([connectionId, run]) => {
+            const connection = connectionsById.get(connectionId);
+            if (!connection) {
+              return null;
+            }
+            const tunnelsById = new Map((connection.tunnels ?? []).map((tunnel) => [tunnel.id, tunnel]));
+            return (
+              <section key={connectionId} className="tunnels-badge__group">
+                <header className="tunnels-badge__header">
+                  <span className="tunnels-badge__name">{connection.name}</span>
+                  {run.status === 'failed' ? (
+                    <button type="button" className="button button--ghost tunnels-badge__action" onClick={() => onRetry(connection)}>
+                      {messages.tunnels.retryLabel}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button--ghost tunnels-badge__action"
+                      aria-label={messages.tunnels.stop(connection.name)}
+                      onClick={() => onStop(connectionId)}
+                    >
+                      {messages.tunnels.stopLabel}
+                    </button>
+                  )}
+                </header>
+                {run.error && (
+                  <p className="tunnels-badge__error">{formatBackendMessage(messages.backend, run.error)}</p>
+                )}
+                {run.forwards.map((forward) => {
+                  const tunnel = tunnelsById.get(forward.tunnelId);
+                  const address = `localhost:${forward.localPort}`;
+                  if (forward.error !== null) {
+                    return (
+                      <p key={forward.tunnelId} className="tunnels-badge__error">
+                        {messages.tunnels.portFailed(forward.localPort, forward.error)}
+                      </p>
+                    );
+                  }
+                  return (
+                    <div key={forward.tunnelId} className="tunnels-badge__row">
+                      <span className="mono tunnels-badge__address">{address}</span>
+                      <span className="tunnels-badge__target">
+                        {tunnel ? `→ ${tunnel.remoteHost}:${tunnel.remotePort}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="button button--ghost button--icon tunnels-badge__copy"
+                        aria-label={messages.tunnels.copyAddress(address)}
+                        title={copied === address ? messages.tunnels.copied : messages.tunnels.copyAddress(address)}
+                        onClick={() => copy(address)}
+                      >
+                        <Icon name={copied === address ? 'check' : 'copy'} size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

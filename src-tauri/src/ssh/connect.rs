@@ -84,6 +84,20 @@ pub async fn establish(
     secret: Secret<'_>,
     size: TerminalSize,
 ) -> Result<Established, ConnectError> {
+    let handle = open_authenticated(context, connection, secret).await?;
+    let channel = handle.channel_open_session().await?;
+    channel
+        .request_pty(false, TERMINAL_TYPE, size.cols, size.rows, 0, 0, &[])
+        .await?;
+    channel.request_shell(false).await?;
+    Ok(Established { handle, channel })
+}
+
+pub async fn open_authenticated(
+    context: ConnectContext,
+    connection: &Connection,
+    secret: Secret<'_>,
+) -> Result<Handle<ClientHandler>, ConnectError> {
     let events = context.events.clone();
     let progress = |message: Message| events(SessionEvent::Progress { message });
 
@@ -112,11 +126,5 @@ pub async fn establish(
         user: connection.user.clone(),
     });
     auth::authenticate(&mut handle, connection, secret).await?;
-
-    let channel = handle.channel_open_session().await?;
-    channel
-        .request_pty(false, TERMINAL_TYPE, size.cols, size.rows, 0, 0, &[])
-        .await?;
-    channel.request_shell(false).await?;
-    Ok(Established { handle, channel })
+    Ok(handle)
 }

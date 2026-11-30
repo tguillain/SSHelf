@@ -11,6 +11,14 @@ export type Connection = {
   environment: Environment;
   auth: AuthMethod;
   keyName: string;
+  tunnels?: Tunnel[];
+};
+
+export type Tunnel = {
+  id: string;
+  localPort: number;
+  remoteHost: string;
+  remotePort: number;
 };
 
 export type ImportedHost = {

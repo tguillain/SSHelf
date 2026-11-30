@@ -30,6 +30,7 @@ export type BackendMessageParams = {
   connectionLost: NoParams;
   sessionEnded: NoParams;
   sessionClosed: NoParams;
+  tunnelsStopped: NoParams;
 };
 
 export type BackendMessageKey = keyof BackendMessageParams;
