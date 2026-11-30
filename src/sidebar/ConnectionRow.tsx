@@ -4,6 +4,7 @@ import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import { Icon } from '../ui/Icon';
+import { modifierKey } from '../ui/platform';
 
 type ConnectionRowProps = {
   connection: Connection;
@@ -56,7 +57,7 @@ export const ConnectionRow = ({
         className="connection__open"
         onClick={(event) => (event.ctrlKey || event.metaKey ? onOpenNew() : onOpen())}
         onAuxClick={(event) => event.button === 1 && onOpenNew()}
-        title={messages.connectionRow.connectTo(address)}
+        title={messages.connectionRow.connectTo(address, modifierKey)}
       >
         <span className="connection__icon" style={{ color, background: `${color}1F` }}>
           <Icon name="server" size={15} />
@@ -80,7 +81,7 @@ export const ConnectionRow = ({
               className="connection__action"
               onClick={onOpenNew}
               aria-label={messages.connectionRow.newSession(connection.name)}
-              title={messages.connectionRow.newSessionTitle}
+              title={messages.connectionRow.newSessionTitle(modifierKey)}
             >
               <Icon name="plus" size={14} strokeWidth={2.4} />
             </button>

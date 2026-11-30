@@ -4,6 +4,7 @@ import type { Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import { Icon } from '../ui/Icon';
+import { searchShortcut } from '../ui/platform';
 import { ConnectionRow } from './ConnectionRow';
 
 type SidebarProps = {
@@ -67,7 +68,7 @@ export const Sidebar = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <kbd className="search__shortcut">Ctrl K</kbd>
+          <kbd className="search__shortcut">{searchShortcut}</kbd>
         </div>
         <button type="button" className="button button--primary button--block" onClick={onNew}>
           <Icon name="plus" size={15} strokeWidth={2.4} />

@@ -75,6 +75,8 @@ SSHelf puts all of that on a shelf.
 
 ## Keyboard shortcuts
 
+On macOS, use <kbd>⌘</kbd> wherever this table says <kbd>Ctrl</kbd>: the app shows ⌘ in its own labels.
+
 | Shortcut | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search servers |

@@ -49,7 +49,7 @@ export const en: Messages = {
   },
   connectionRow: {
     states: { connecting: 'Connecting', connected: 'Session open', closed: 'Session disconnected' },
-    connectTo: (address) => `Connect to ${address} (Ctrl+click: new session)`,
+    connectTo: (address, modifier) => `Connect to ${address} (${modifier}+click: new session)`,
     delete: (name) => `Delete ${name}`,
     confirmDelete: (name) => `Confirm deleting ${name}`,
     deleteTitle: 'Delete',
@@ -61,7 +61,7 @@ export const en: Messages = {
     duplicateTitle: 'Duplicate',
     copyName: (name) => `${name} (copy)`,
     newSession: (name) => `Open another session on ${name}`,
-    newSessionTitle: 'New session (Ctrl+click)',
+    newSessionTitle: (modifier) => `New session (${modifier}+click)`,
   },
   environments: {
     prod: { name: 'Production', badge: 'PROD' },

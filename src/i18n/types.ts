@@ -51,7 +51,7 @@ export type Messages = {
   };
   connectionRow: {
     states: Record<SessionStatus, string>;
-    connectTo: (address: string) => string;
+    connectTo: (address: string, modifier: string) => string;
     delete: (name: string) => string;
     confirmDelete: (name: string) => string;
     deleteTitle: string;
@@ -63,7 +63,7 @@ export type Messages = {
     duplicateTitle: string;
     copyName: (name: string) => string;
     newSession: (name: string) => string;
-    newSessionTitle: string;
+    newSessionTitle: (modifier: string) => string;
   };
   environments: Record<Environment, { name: string; badge: string }>;
   auth: {
