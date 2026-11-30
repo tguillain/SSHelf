@@ -74,6 +74,12 @@ SSHelf puts all of that on a shelf.
   shortcuts are shown with <kbd>⌘</kbd>.
 - On **Windows** and **Linux**, a compact title bar with its own window buttons.
 
+### Your way
+- A **light theme** and a dark one. By default SSHelf follows your system, and switches when it does.
+- A **settings** page: theme, language, terminal font size, copy-on-select and right-click paste.
+  Open it with <kbd>⌘</kbd>+<kbd>,</kbd> (**SSHelf → Settings…** on macOS) or <kbd>Ctrl</kbd>+<kbd>,</kbd>
+  and the gear in the status bar on Windows and Linux.
+
 ### Always up to date
 - SSHelf checks for new versions on startup and **updates itself in one click**.
   Updates are signed and verified before they are installed.
@@ -89,6 +95,7 @@ On macOS, use <kbd>⌘</kbd> wherever this table says <kbd>Ctrl</kbd>: the app s
 | Shortcut | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search servers |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open the settings |
 | <kbd>Ctrl</kbd>+click on a server | Open another session on it |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Search the terminal scrollback |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Zoom in / out / reset |
@@ -127,7 +134,7 @@ SSHelf is just getting started. Here's what's next:
 - [ ] Full command palette (<kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
 - [ ] Drag-and-drop **SFTP** file transfer
 - [ ] **Tunnels** and port forwarding
-- [ ] Light theme and a settings page
+- [x] Light theme and a settings page
 - [x] Automatic updates
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts
 - [ ] Notarized macOS app and signed Windows installers (no first-launch warning)
