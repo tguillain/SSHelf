@@ -2,6 +2,8 @@ import { describeAuth } from '../connections/environments';
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
+import { Icon } from '../ui/Icon';
+import { shortcutLabel } from '../ui/platform';
 import { UpdateButton } from '../updates/UpdateButton';
 import type { UpdateState } from '../updates/useUpdater';
 
@@ -12,6 +14,7 @@ type StatusBarProps = {
   storageError: string | null;
   updateState: UpdateState;
   onInstallUpdate: () => void;
+  onOpenSettings: () => void;
 };
 
 export const StatusBar = ({
@@ -21,6 +24,7 @@ export const StatusBar = ({
   storageError,
   updateState,
   onInstallUpdate,
+  onOpenSettings,
 }: StatusBarProps) => {
   const { locale, messages, setLocale } = useI18n();
 
@@ -54,6 +58,15 @@ export const StatusBar = ({
       onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
     >
       {locale.toUpperCase()}
+    </button>
+    <button
+      type="button"
+      className="statusbar__settings"
+      title={messages.status.openSettings(shortcutLabel(','))}
+      aria-label={messages.status.openSettings(shortcutLabel(','))}
+      onClick={onOpenSettings}
+    >
+      <Icon name="settings" size={14} />
     </button>
   </footer>
   );

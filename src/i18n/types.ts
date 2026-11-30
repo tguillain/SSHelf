@@ -1,5 +1,6 @@
 import type { AuthMethod, Environment } from '../connections/types';
 import type { SessionStatus } from '../sessions/useSessions';
+import type { ThemePreference } from '../settings/types';
 import type { BackendMessageFormatters } from './backendMessage';
 
 export type Locale = 'fr' | 'en';
@@ -37,6 +38,28 @@ export type Messages = {
     saveFailed: (detail: string) => string;
     savedServers: (count: number) => string;
     switchLanguage: string;
+    openSettings: (shortcut: string) => string;
+  };
+  settings: {
+    title: string;
+    close: string;
+    appearance: string;
+    theme: string;
+    themes: Record<ThemePreference, string>;
+    themeHelp: string;
+    terminal: string;
+    fontSize: string;
+    fontSizeValue: (size: number) => string;
+    fontSizeDecrease: string;
+    fontSizeIncrease: string;
+    fontSizeReset: string;
+    fontSizeHelp: (zoomIn: string, zoomOut: string) => string;
+    clipboard: string;
+    copyOnSelect: string;
+    copyOnSelectHelp: string;
+    rightClickPaste: string;
+    rightClickPasteHelp: string;
+    language: string;
   };
   sidebar: {
     searchLabel: string;
@@ -46,8 +69,6 @@ export type Messages = {
     noServers: string;
     noMatch: (query: string) => string;
     importConfig: string;
-    settings: string;
-    settingsSoon: string;
   };
   connectionRow: {
     states: Record<SessionStatus, string>;

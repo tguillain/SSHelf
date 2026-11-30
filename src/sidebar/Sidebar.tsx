@@ -123,9 +123,6 @@ export const Sidebar = ({
           <Icon name="download" size={15} />
           <span className="sidebar__import-label">{importMessage ?? messages.sidebar.importConfig}</span>
         </button>
-        <button type="button" className="button button--ghost button--icon" aria-label={messages.sidebar.settings} title={messages.sidebar.settingsSoon} disabled>
-          <Icon name="settings" size={16} />
-        </button>
       </div>
     </aside>
   );

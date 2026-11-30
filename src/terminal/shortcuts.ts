@@ -1,4 +1,4 @@
-export type TerminalShortcut = 'zoomIn' | 'zoomOut' | 'zoomReset' | 'search' | 'copy' | 'paste';
+export type TerminalShortcut = 'zoomIn' | 'zoomOut' | 'zoomReset' | 'settings' | 'search' | 'copy' | 'paste';
 
 export const matchShortcut = (event: KeyboardEvent): TerminalShortcut | null => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -13,6 +13,9 @@ export const matchShortcut = (event: KeyboardEvent): TerminalShortcut | null => 
   }
   if (event.code === 'Digit0' || event.code === 'Numpad0') {
     return 'zoomReset';
+  }
+  if (key === ',' && !event.shiftKey) {
+    return 'settings';
   }
   if (!event.shiftKey) {
     return null;

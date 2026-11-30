@@ -5,6 +5,7 @@ import type { Connection } from './connections/types';
 import { useConnections } from './connections/useConnections';
 import { useI18n } from './i18n/useI18n';
 import { ConnectionDialog, type DialogMode } from './dialogs/ConnectionDialog';
+import { SettingsDialog } from './dialogs/SettingsDialog';
 import { EmptyState } from './layout/EmptyState';
 import { StatusBar } from './layout/StatusBar';
 import { TabBar } from './layout/TabBar';
@@ -34,6 +35,7 @@ export const App = () => {
   const { fontSize, zoomIn, zoomOut, resetZoom } = useFontSize();
   const updater = useUpdater();
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [privateKeys, setPrivateKeys] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -57,6 +59,11 @@ export const App = () => {
         return;
       }
       const shortcut = matchShortcut(event);
+      if (shortcut === 'settings') {
+        event.preventDefault();
+        setSettingsOpen((isOpen) => !isOpen);
+        return;
+      }
       if (shortcut === 'zoomIn' || shortcut === 'zoomOut' || shortcut === 'zoomReset') {
         event.preventDefault();
         if (shortcut === 'zoomIn') {
@@ -179,6 +186,7 @@ export const App = () => {
             storageError={storageError}
             updateState={updater.state}
             onInstallUpdate={updater.install}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         </main>
       </div>
@@ -189,6 +197,15 @@ export const App = () => {
           privateKeys={privateKeys}
           onCancel={() => setDialog(null)}
           onSave={handleSave}
+        />
+      )}
+      {isSettingsOpen && (
+        <SettingsDialog
+          fontSize={fontSize}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
+          onResetZoom={resetZoom}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
     </div>
