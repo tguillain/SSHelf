@@ -11,6 +11,7 @@ import { formatBackendMessage } from '../i18n/backendMessage';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import { useSettings } from '../settings/useSettings';
+import { FilesPanel } from '../files/FilesPanel';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
@@ -27,6 +28,8 @@ type TerminalPaneProps = {
   isVisible: boolean;
   isFocused: boolean;
   showHeader: boolean;
+  showFiles: boolean;
+  onCloseFiles: () => void;
   onFocus: () => void;
   onStatusChange: (status: SessionStatus) => void;
 };
@@ -44,6 +47,8 @@ export const TerminalPane = ({
   isVisible,
   isFocused,
   showHeader,
+  showFiles,
+  onCloseFiles,
   onFocus,
   onStatusChange,
 }: TerminalPaneProps) => {
@@ -62,6 +67,7 @@ export const TerminalPane = ({
   const themeRef = useRef(resolvedTheme);
   const [prompt, setPrompt] = useState<SessionPrompt | null>(null);
   const [isSearchOpen, setSearchOpen] = useState(false);
+  const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     onStatusChangeRef.current = onStatusChange;
@@ -160,7 +166,10 @@ export const TerminalPane = ({
     container.addEventListener('contextmenu', handleContextMenu);
 
     const session = createSshSession(terminal, () => connectionRef.current, {
-      onStatus: (status) => onStatusChangeRef.current(status),
+      onStatus: (status) => {
+        onStatusChangeRef.current(status);
+        setBackendSessionId(status === 'connected' ? sessionRef.current?.currentSessionId() ?? null : null);
+      },
       onPrompt: setPrompt,
       messages: () => messagesRef.current,
     });
@@ -253,6 +262,7 @@ export const TerminalPane = ({
       )}
       <div className="pane__body">
         <div className="pane__terminal" ref={containerRef} onMouseDown={onFocus} />
+        {showFiles && <FilesPanel sessionId={backendSessionId} onClose={onCloseFiles} />}
         {isSearchOpen && <TerminalSearch onFind={handleFind} onClose={() => setSearchOpen(false)} />}
         {prompt && (
           <div className="pane__overlay">

@@ -85,3 +85,26 @@ export const tunnelStart = (request: TunnelStartRequest, events: Channel<Session
   invoke<ForwardStatus[]>('tunnel_start', { request, events });
 
 export const tunnelStop = (connectionId: string) => invoke<void>('tunnel_stop', { connectionId });
+
+export type RemoteEntryKind = 'dir' | 'file' | 'other';
+
+export type RemoteEntry = {
+  name: string;
+  path: string;
+  kind: RemoteEntryKind;
+  isLink: boolean;
+  size: number | null;
+  modified: number | null;
+};
+
+export const sftpHome = (sessionId: string) => invoke<string>('sftp_home', { sessionId });
+
+export const sftpList = (sessionId: string, path: string) => invoke<RemoteEntry[]>('sftp_list', { sessionId, path });
+
+export const sftpCreateDir = (sessionId: string, path: string) => invoke<void>('sftp_create_dir', { sessionId, path });
+
+export const sftpRename = (sessionId: string, from: string, to: string) =>
+  invoke<void>('sftp_rename', { sessionId, from, to });
+
+export const sftpDelete = (sessionId: string, path: string, isDir: boolean) =>
+  invoke<void>('sftp_delete', { sessionId, path, isDir });
