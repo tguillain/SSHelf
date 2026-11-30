@@ -99,6 +99,17 @@ export const en: Messages = {
     productionWarning: 'Production server — commands run live',
     retryHint: 'Press Enter to reconnect.',
     cancelled: 'Connection cancelled',
+    authHelp: {
+      title: 'Common causes:',
+      username: (user) => `The username: is "${user}" exactly the account name on the server?`,
+      usernameCase: (user, lowercase) =>
+        `The username: "${user}" contains capital letters, but Linux usernames are case-sensitive. Did you mean "${lowercase}"?`,
+      authorizedKey: (keyName, user) =>
+        `The public key ~/.ssh/${keyName}.pub is not in ~/.ssh/authorized_keys for ${user} on the server.`,
+      authorizedKeyAgent: (user) => `None of the agent's public keys is in ~/.ssh/authorized_keys for ${user} on the server.`,
+      otherKey: 'The server expects a different key: pick it by editing the connection.',
+      agentEmpty: 'The agent has no key loaded: check with ssh-add -l in a terminal.',
+    },
     searchPlaceholder: 'Search the terminal',
     searchPrevious: 'Previous match (Shift+Enter)',
     searchNext: 'Next match (Enter)',

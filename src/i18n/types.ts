@@ -96,6 +96,15 @@ export type Messages = {
     productionWarning: string;
     retryHint: string;
     cancelled: string;
+    authHelp: {
+      title: string;
+      username: (user: string) => string;
+      usernameCase: (user: string, lowercase: string) => string;
+      authorizedKey: (keyName: string, user: string) => string;
+      authorizedKeyAgent: (user: string) => string;
+      otherKey: string;
+      agentEmpty: string;
+    };
     searchPlaceholder: string;
     searchPrevious: string;
     searchNext: string;
