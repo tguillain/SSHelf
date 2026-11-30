@@ -6,14 +6,17 @@ use russh::keys::{decode_secret_key, known_hosts, load_public_key, PrivateKey, P
 use russh::server::{self, Auth, ChannelOpenHandle, Msg, Session, VerifiedPublicKey};
 use russh::{ChannelId, ChannelMsg};
 use tempfile::TempDir;
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 use super::auth::Secret;
-use super::connect::{establish, ConnectContext, Established, TerminalSize};
+use super::connect::{establish, open_authenticated, ConnectContext, Established, TerminalSize};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::PendingHostKeys;
-use crate::connections::{AuthMethod, Connection, Environment};
+use super::message::Message;
+use super::tunnels::{bind_all, supervise};
+use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
 
 const PASSWORD: &str = "bon-mot-de-passe";
 const PASSPHRASE: &str = "test-passphrase";
@@ -70,6 +73,30 @@ impl server::Handler for TestServer {
         session.data(channel, data.to_vec())?;
         Ok(())
     }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: russh::Channel<Msg>,
+        host_to_connect: &str,
+        port_to_connect: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        let Ok(port) = u16::try_from(port_to_connect) else {
+            return Ok(());
+        };
+        let Ok(mut target) = TcpStream::connect((host_to_connect, port)).await else {
+            return Ok(());
+        };
+        reply.accept().await;
+        tokio::spawn(async move {
+            let mut stream = channel.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut target, &mut stream).await;
+        });
+        Ok(())
+    }
 }
 
 async fn start_server(host_key_name: &str) -> u16 {
@@ -112,6 +139,7 @@ fn connection(port: u16, auth: AuthMethod, key_name: &str) -> Connection {
         environment: Environment::Perso,
         auth,
         key_name: key_name.into(),
+        tunnels: Vec::new(),
     }
 }
 
@@ -311,4 +339,109 @@ async fn unreachable_host_fails_fast() {
     let result = client.connect(&connection(port, AuthMethod::Password, ""), Some(PASSWORD), true).await;
 
     assert_eq!(code_of(result), ErrorCode::Network);
+}
+
+async fn start_echo_server() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+    let port = listener.local_addr().expect("adresse locale").port();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let (mut reader, mut writer) = socket.split();
+                let _ = tokio::io::copy(&mut reader, &mut writer).await;
+            });
+        }
+    });
+    port
+}
+
+fn tunnel_to(remote_port: u16) -> Tunnel {
+    Tunnel {
+        id: "tunnel".into(),
+        local_port: 0,
+        remote_host: "127.0.0.1".into(),
+        remote_port,
+    }
+}
+
+async fn authenticated_handle(port: u16) -> russh::client::Handle<super::handler::ClientHandler> {
+    let client = Client::new();
+    let pending: PendingHostKeys = Arc::default();
+    let answers = pending.clone();
+    let context = ConnectContext {
+        session_id: "tunnel:test".into(),
+        events: Arc::new(move |event| {
+            if matches!(event, SessionEvent::HostKeyPrompt { .. }) {
+                if let Some(sender) = answers.lock().unwrap_or_else(PoisonError::into_inner).remove("tunnel:test") {
+                    let _ = sender.send(true);
+                }
+            }
+        }),
+        pending_host_keys: pending,
+        known_hosts: client.known_hosts.clone(),
+    };
+    open_authenticated(
+        context,
+        &connection(port, AuthMethod::Password, ""),
+        Secret {
+            value: Some(PASSWORD),
+            remember: false,
+        },
+    )
+    .await
+    .expect("authentification par mot de passe")
+}
+
+#[tokio::test]
+async fn local_tunnel_carries_data_both_ways_and_stops_on_request() {
+    let echo_port = start_echo_server().await;
+    let ssh_port = start_server("host_a").await;
+    let handle = Arc::new(authenticated_handle(ssh_port).await);
+
+    let (listeners, statuses) = bind_all(&[tunnel_to(echo_port)]).await;
+    assert_eq!(statuses.len(), 1);
+    assert_eq!(statuses[0].error, None);
+    let local = listeners[0].0.local_addr().expect("adresse du tunnel");
+
+    let (stop, stopped) = tokio::sync::watch::channel(false);
+    let supervisor = tokio::spawn(supervise(handle, listeners, stopped));
+
+    for message in [&b"ping"[..], &b"second connection"[..]] {
+        let mut client = TcpStream::connect(local).await.expect("connexion au tunnel");
+        client.write_all(message).await.expect("écriture dans le tunnel");
+        let mut received = vec![0; message.len()];
+        tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut received))
+            .await
+            .expect("réponse dans les temps")
+            .expect("lecture depuis le tunnel");
+        assert_eq!(received, message);
+    }
+
+    stop.send(true).expect("arrêt envoyé");
+    let reason = tokio::time::timeout(Duration::from_secs(5), supervisor)
+        .await
+        .expect("arrêt dans les temps")
+        .expect("superviseur terminé");
+    assert_eq!(reason, Message::TunnelsStopped);
+    assert!(TcpStream::connect(local).await.is_err(), "le port local doit être libéré");
+}
+
+#[tokio::test]
+async fn busy_local_port_is_reported_without_blocking_other_tunnels() {
+    let taken = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+    let taken_port = taken.local_addr().expect("adresse locale").port();
+    let busy = Tunnel {
+        local_port: taken_port,
+        id: "busy".into(),
+        ..tunnel_to(9)
+    };
+    let free = Tunnel {
+        id: "free".into(),
+        ..tunnel_to(9)
+    };
+
+    let (listeners, statuses) = bind_all(&[busy, free]).await;
+    assert_eq!(listeners.len(), 1);
+    assert!(statuses[0].error.is_some(), "le port occupé doit être signalé");
+    assert_eq!(statuses[1].error, None);
 }
