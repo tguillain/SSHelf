@@ -1,6 +1,8 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import type { Connection, ImportedHost } from './connections/types';
 import type { BackendMessage } from './i18n/backendMessage';
+import type { Locale } from './i18n/types';
 
 export const loadConnections = () => invoke<Connection[]>('load_connections');
 
@@ -10,6 +12,10 @@ export const saveConnections = (connections: Connection[]) =>
 export const importSshConfig = () => invoke<ImportedHost[]>('import_ssh_config');
 
 export const listPrivateKeys = () => invoke<string[]>('list_private_keys');
+
+export const setMenuLocale = (locale: Locale) => invoke<void>('set_menu_locale', { locale });
+
+export const onOpenSettings = (handler: () => void) => listen('open-settings', handler);
 
 export type SessionEvent =
   | { kind: 'progress'; message: BackendMessage }

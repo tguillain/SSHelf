@@ -3,7 +3,7 @@ import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import { Icon } from '../ui/Icon';
-import { shortcutLabel } from '../ui/platform';
+import { isMac, shortcutLabel } from '../ui/platform';
 import { UpdateButton } from '../updates/UpdateButton';
 import type { UpdateState } from '../updates/useUpdater';
 
@@ -59,15 +59,17 @@ export const StatusBar = ({
     >
       {locale.toUpperCase()}
     </button>
-    <button
-      type="button"
-      className="statusbar__settings"
-      title={messages.status.openSettings(shortcutLabel(','))}
-      aria-label={messages.status.openSettings(shortcutLabel(','))}
-      onClick={onOpenSettings}
-    >
-      <Icon name="settings" size={14} />
-    </button>
+    {!isMac && (
+      <button
+        type="button"
+        className="statusbar__settings"
+        title={messages.status.openSettings(shortcutLabel(','))}
+        aria-label={messages.status.openSettings(shortcutLabel(','))}
+        onClick={onOpenSettings}
+      >
+        <Icon name="settings" size={14} />
+      </button>
+    )}
   </footer>
   );
 };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { importSshConfig, listPrivateKeys } from './backend';
+import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from './backend';
 import { fromImportedHost } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
 import { useConnections } from './connections/useConnections';
@@ -16,6 +16,7 @@ import { Sidebar } from './sidebar/Sidebar';
 import { matchShortcut } from './terminal/shortcuts';
 import { TerminalPane } from './terminal/TerminalPane';
 import { useFontSize } from './terminal/useFontSize';
+import { isMac } from './ui/platform';
 import { useUpdater } from './updates/useUpdater';
 
 const RECENT_COUNT = 3;
@@ -31,7 +32,7 @@ export const App = () => {
   const { connections, storageError, addConnection, updateConnection, removeConnection, mergeConnections } =
     useConnections();
   const sessions = useSessions();
-  const { messages } = useI18n();
+  const { locale, messages } = useI18n();
   const { fontSize, zoomIn, zoomOut, resetZoom } = useFontSize();
   const updater = useUpdater();
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -44,6 +45,20 @@ export const App = () => {
     () => new Map(connections.map((connection) => [connection.id, connection])),
     [connections],
   );
+
+  useEffect(() => {
+    if (!isMac) {
+      return;
+    }
+    setMenuLocale(locale).catch((error: unknown) => console.warn('Could not translate the menu', error));
+  }, [locale]);
+
+  useEffect(() => {
+    const unlisten = onOpenSettings(() => setSettingsOpen(true));
+    return () => {
+      void unlisten.then((stop) => stop()).catch(() => undefined);
+    };
+  }, []);
 
   useEffect(() => {
     listPrivateKeys()

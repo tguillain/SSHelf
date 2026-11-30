@@ -1,3 +1,4 @@
+mod app_menu;
 mod connections;
 mod secrets;
 mod ssh;
@@ -13,9 +14,12 @@ pub fn run() {
         .setup(|app| {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            #[cfg(target_os = "macos")]
+            app_menu::install(app.handle(), "en")?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            app_menu::set_menu_locale,
             connections::load_connections,
             connections::save_connections,
             ssh_config::import_ssh_config,
