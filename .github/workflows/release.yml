@@ -45,6 +45,7 @@ jobs:
               -f tag_name="$TAG" \
               -f name="SSHelf $TAG" \
               -f body="SSHelf $TAG installers for Windows, macOS and Linux." \
+              -F generate_release_notes=true \
               -F draft=true \
               -F prerelease=false \
               --jq .id)
