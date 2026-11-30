@@ -52,6 +52,14 @@ SSHelf puts all of that on a shelf.
 - **Split view** to keep two servers side by side.
 - Connection dropped? Press <kbd>Enter</kbd> to **reconnect**.
 
+### Tunnels
+- Reach a database or a web admin running on a server **from `localhost` on your computer**,
+  the way `ssh -L` does: add tunnels in a connection's settings, for example `5432 → localhost:5432`.
+- Start and stop them with one click from the server list. They run on their own connection,
+  so opening or closing terminal tabs doesn't affect them.
+- A badge in the status bar shows the running tunnels and copies their `localhost` address.
+- Tunnels only listen on your own computer (`127.0.0.1`).
+
 ### A real terminal
 - **WebGL-accelerated xterm.js** rendering: 256 colours, and `vim`, `htop` and `tmux` display properly.
 - Automatic resizing, 10,000 lines of scrollback, JetBrains Mono font.
@@ -133,7 +141,8 @@ SSHelf is just getting started. Here's what's next:
 - [x] English interface
 - [ ] Full command palette (<kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
 - [ ] Drag-and-drop **SFTP** file transfer
-- [ ] **Tunnels** and port forwarding
+- [x] Local **tunnels** (port forwarding)
+- [ ] Remote and SOCKS tunnels, and automatic reconnection
 - [x] Light theme and a settings page
 - [x] Automatic updates
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts
