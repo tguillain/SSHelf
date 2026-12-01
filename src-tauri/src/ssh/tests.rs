@@ -202,6 +202,26 @@ impl russh_sftp::server::Handler for TestSftp {
         Ok(sftp_ok(id))
     }
 
+    async fn setstat(
+        &mut self,
+        id: u32,
+        path: String,
+        attrs: russh_sftp::protocol::FileAttributes,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        #[cfg(unix)]
+        if let Some(mode) = attrs.permissions {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                self.local(&path),
+                std::fs::Permissions::from_mode(mode & 0o7777),
+            )
+            .map_err(io_status)?;
+        }
+        #[cfg(not(unix))]
+        let _ = (&path, &attrs);
+        Ok(sftp_ok(id))
+    }
+
     async fn stat(
         &mut self,
         id: u32,
@@ -1191,4 +1211,127 @@ async fn sftp_folder_upload_merges_and_reports_failures_without_stopping() {
 
 fn is_root() -> bool {
     std::env::var("USER").is_ok_and(|user| user == "root")
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sftp_replace_keeps_the_original_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home")).expect("dossier distant");
+    let secret = remote_root.join("home/.env");
+    let script = remote_root.join("home/deploy.sh");
+    std::fs::write(&secret, b"SECRET=old").expect("fichier distant");
+    std::fs::write(&script, b"echo old").expect("fichier distant");
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).expect("droits");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("droits");
+    let local = dir.path().join("local");
+    std::fs::create_dir_all(&local).expect("dossier local");
+    std::fs::write(local.join(".env"), b"SECRET=new").expect("fichier local");
+    std::fs::write(local.join("deploy.sh"), b"echo new").expect("fichier local");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+    let running = std::sync::atomic::AtomicBool::new(false);
+
+    for name in [".env", "deploy.sh"] {
+        upload(
+            &sftp,
+            &local.join(name).to_string_lossy(),
+            &format!("/home/{name}"),
+            true,
+            &running,
+            |_: Progress| {},
+        )
+        .await
+        .expect("remplacement");
+    }
+    let mode = |path: &Path| {
+        std::fs::metadata(path)
+            .expect("métadonnées")
+            .permissions()
+            .mode()
+            & 0o777
+    };
+    assert_eq!(std::fs::read(&secret).expect("contenu"), b"SECRET=new");
+    assert_eq!(mode(&secret), 0o600, "un fichier privé reste privé");
+    assert_eq!(mode(&script), 0o755, "un script reste exécutable");
+}
+
+#[tokio::test]
+async fn edit_sync_sends_saves_and_detects_server_changes() {
+    use super::edit::{remote_stamp, EditSync};
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home/app")).expect("dossier distant");
+    let remote_file = remote_root.join("home/app/docker-compose.yml");
+    std::fs::write(&remote_file, b"services: {}\n").expect("fichier distant");
+    let local_dir = dir.path().join("edit");
+    std::fs::create_dir_all(&local_dir).expect("dossier local");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = Arc::new(open_sftp(&handle).await.expect("sous-système SFTP"));
+    let remote_path = "/home/app/docker-compose.yml".to_string();
+    let mut sync = EditSync {
+        stamp: remote_stamp(&sftp, &remote_path)
+            .await
+            .expect("état distant"),
+        sftp,
+        remote_path,
+        local_path: local_dir.join("docker-compose.yml"),
+    };
+
+    sync.reload().await.expect("copie locale");
+    assert_eq!(
+        std::fs::read(&sync.local_path).expect("copie"),
+        b"services: {}\n"
+    );
+    assert!(!sync.changed_on_server().await.expect("comparaison"));
+
+    std::fs::write(&sync.local_path, b"services:\n  web: {}\n").expect("modification locale");
+    sync.send().await.expect("envoi");
+    assert_eq!(
+        std::fs::read(&remote_file).expect("serveur"),
+        b"services:\n  web: {}\n"
+    );
+    assert!(
+        !sync.changed_on_server().await.expect("comparaison"),
+        "notre propre envoi n’est pas un conflit"
+    );
+
+    std::fs::write(&remote_file, b"services:\n  web: {}\n  db: {}\n")
+        .expect("modification sur le serveur");
+    assert!(
+        sync.changed_on_server().await.expect("comparaison"),
+        "un changement sur le serveur est détecté"
+    );
+
+    sync.reload().await.expect("garder la version du serveur");
+    assert_eq!(
+        std::fs::read(&sync.local_path).expect("copie"),
+        b"services:\n  web: {}\n  db: {}\n"
+    );
+    assert!(!sync.changed_on_server().await.expect("comparaison"));
+}
+
+#[cfg(unix)]
+#[test]
+fn stale_edit_copies_are_cleaned_but_recent_ones_kept() {
+    use super::edit::clean_stale_edits;
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let recent = dir.path().join("recent");
+    let stale = dir.path().join("stale");
+    std::fs::create_dir_all(&recent).expect("récent");
+    std::fs::create_dir_all(&stale).expect("ancien");
+    let old = std::time::SystemTime::now() - Duration::from_secs(8 * 24 * 60 * 60);
+    std::fs::File::open(&stale)
+        .and_then(|folder| folder.set_modified(old))
+        .expect("date ancienne");
+
+    clean_stale_edits(dir.path());
+    assert!(recent.exists());
+    assert!(!stale.exists());
 }

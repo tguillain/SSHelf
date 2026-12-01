@@ -14,12 +14,16 @@ pub fn run() {
         .manage(ssh::SshState::default())
         .manage(ssh::TunnelState::default())
         .manage(ssh::SftpState::default())
+        .manage(ssh::EditState::default())
         .setup(|app| {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             #[cfg(target_os = "macos")]
             app_menu::install(app.handle(), "en")?;
+            if let Ok(root) = ssh::edit::edits_root(app.handle()) {
+                ssh::edit::clean_stale_edits(&root);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -42,7 +46,10 @@ pub fn run() {
             ssh::sftp::sftp_delete,
             ssh::sftp::sftp_upload,
             ssh::sftp::sftp_download,
-            ssh::sftp::sftp_cancel
+            ssh::sftp::sftp_cancel,
+            ssh::edit::sftp_edit_open,
+            ssh::edit::sftp_edit_resolve,
+            ssh::edit::sftp_edit_stop
         ])
         .run(tauri::generate_context!())
         .expect("failed to start SSHelf");

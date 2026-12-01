@@ -133,6 +133,28 @@ export const SettingsDialog = ({ fontSize, onZoomIn, onZoomOut, onResetZoom, onC
             </div>
           </section>
 
+          <section className="settings__section" aria-labelledby="settings-editing">
+            <h3 id="settings-editing" className="settings__heading">
+              {text.editing}
+            </h3>
+            <div className="field">
+              <label htmlFor="settings-editor" className="field__label">
+                {text.editorApp}
+              </label>
+              <input
+                id="settings-editor"
+                className="input"
+                placeholder={text.editorPlaceholder}
+                aria-describedby="settings-editor-help"
+                value={settings.editorApp}
+                onChange={(event) => updateSettings({ editorApp: event.target.value })}
+              />
+              <p id="settings-editor-help" className="field__help">
+                {text.editorHelp}
+              </p>
+            </div>
+          </section>
+
           <section className="settings__section" aria-labelledby="settings-clipboard">
             <h3 id="settings-clipboard" className="settings__heading">
               {text.clipboard}

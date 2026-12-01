@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use russh::client::Handle;
 use russh_sftp::client::SftpSession;
-use russh_sftp::protocol::FileType;
+use russh_sftp::protocol::{FileAttributes, FileType};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::State;
@@ -120,7 +120,7 @@ pub async fn open_sftp(handle: &Handle<ClientHandler>) -> Result<SftpSession, St
         .map_err(describe)
 }
 
-async fn session(
+pub(super) async fn session(
     ssh: &SshState,
     state: &SftpState,
     session_id: &str,
@@ -271,6 +271,18 @@ where
     Ok(transferred)
 }
 
+const PERMISSION_BITS: u32 = 0o7777;
+
+async fn existing_permissions(sftp: &SftpSession, remote_path: &str) -> Option<u32> {
+    let metadata = sftp.metadata(remote_path.to_string()).await.ok()?;
+    if metadata.is_dir() {
+        return None;
+    }
+    metadata
+        .permissions
+        .map(|permissions| permissions & PERMISSION_BITS)
+}
+
 async fn upload_file(
     sftp: &SftpSession,
     local_path: &Path,
@@ -280,10 +292,22 @@ async fn upload_file(
     on_bytes: impl FnMut(u64),
 ) -> Result<(), TransferFailure> {
     let partial = format!("{remote_path}{PARTIAL_SUFFIX}");
+    let kept_permissions = if replace {
+        existing_permissions(sftp, remote_path).await
+    } else {
+        None
+    };
     let result = async {
         let mut source = tokio::fs::File::open(local_path).await.map_err(failed)?;
         let mut target = sftp.create(partial.clone()).await.map_err(failed)?;
         copy_with_progress(&mut source, &mut target, cancelled, on_bytes).await?;
+        if let Some(permissions) = kept_permissions {
+            let mut attributes = FileAttributes::empty();
+            attributes.permissions = Some(permissions);
+            sftp.set_metadata(partial.clone(), attributes)
+                .await
+                .map_err(failed)?;
+        }
         if replace
             && sftp
                 .try_exists(remote_path.to_string())
