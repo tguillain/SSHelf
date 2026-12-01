@@ -120,6 +120,8 @@ pub async fn ssh_connect(
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&session_id);
         app.state::<super::sftp::SftpState>().forget(&session_id);
+        app.state::<super::edit::EditState>()
+            .disconnect_session(&session_id);
         let _ = events.send(SessionEvent::Closed { reason });
     });
     Ok(())

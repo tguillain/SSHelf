@@ -120,7 +120,7 @@ pub async fn open_sftp(handle: &Handle<ClientHandler>) -> Result<SftpSession, St
         .map_err(describe)
 }
 
-async fn session(
+pub(super) async fn session(
     ssh: &SshState,
     state: &SftpState,
     session_id: &str,
