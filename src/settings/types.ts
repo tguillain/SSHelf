@@ -6,6 +6,7 @@ export type Settings = {
   theme: ThemePreference;
   copyOnSelect: boolean;
   rightClickPaste: boolean;
+  editorApp: string;
 };
 
 export type SettingsContextValue = {

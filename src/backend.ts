@@ -151,3 +151,25 @@ export const sftpDownload = (
 ) => invoke<TransferSummary>('sftp_download', { ...request, progress: progressChannel(onProgress) });
 
 export const sftpCancel = (transferId: string) => invoke<void>('sftp_cancel', { transferId });
+
+export type EditEvent =
+  | { kind: 'saving' }
+  | { kind: 'saved'; at: number }
+  | { kind: 'conflict' }
+  | { kind: 'reloaded' }
+  | { kind: 'failed'; detail: string }
+  | { kind: 'disconnected'; localPath: string };
+
+export const sftpEditOpen = (
+  request: { sessionId: string; editId: string; remotePath: string; editor: string | null },
+  onEvent: (event: EditEvent) => void,
+) => {
+  const events = new Channel<EditEvent>();
+  events.onmessage = onEvent;
+  return invoke<string>('sftp_edit_open', { ...request, events });
+};
+
+export const sftpEditResolve = (editId: string, sendMine: boolean) =>
+  invoke<void>('sftp_edit_resolve', { editId, sendMine });
+
+export const sftpEditStop = (editId: string) => invoke<void>('sftp_edit_stop', { editId });

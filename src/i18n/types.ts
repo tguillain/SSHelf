@@ -61,6 +61,10 @@ export type Messages = {
     rightClickPaste: string;
     rightClickPasteHelp: string;
     language: string;
+    editing: string;
+    editorApp: string;
+    editorPlaceholder: string;
+    editorHelp: string;
   };
   sidebar: {
     searchLabel: string;
@@ -136,6 +140,25 @@ export type Messages = {
     partial: (failed: number, total: number) => string;
     skippedLinks: (count: number) => string;
     failedFiles: string;
+    edit: string;
+    editing: string;
+    editOpening: string;
+    editWatching: string;
+    editSaving: string;
+    editSaved: (time: string) => string;
+    editConflict: string;
+    sendMine: string;
+    keepServer: string;
+    editReloaded: string;
+    editFailed: (detail: string) => string;
+    editDisconnected: string;
+    showCopy: string;
+    stopEditing: (name: string) => string;
+    stopUnsent: (name: string) => string;
+    stopAnyway: string;
+    keepEditing: string;
+    bigFile: (name: string, size: string) => string;
+    openAnyway: string;
   };
   tunnels: {
     count: (count: number) => string;

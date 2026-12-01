@@ -3,10 +3,13 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { sftpCreateDir, sftpDelete, sftpHome, sftpList, sftpRename, type RemoteEntry } from '../backend';
 import { useI18n } from '../i18n/useI18n';
+import { useSettings } from '../settings/useSettings';
 import { Icon } from '../ui/Icon';
 import { dropPositionScale } from '../ui/platform';
 import { baseName, formatModified, formatSize, isValidName, joinLocalPath, joinPath, parentPath } from './paths';
 import { TransferList } from './TransferList';
+import { EditList } from './EditList';
+import { useEdits } from './useEdits';
 import { useTransfers } from './useTransfers';
 
 type FilesPanelProps = {
@@ -17,13 +20,16 @@ type FilesPanelProps = {
 type Editing =
   | { kind: 'newFolder'; name: string }
   | { kind: 'rename'; entry: RemoteEntry; name: string }
-  | { kind: 'delete'; entry: RemoteEntry };
+  | { kind: 'delete'; entry: RemoteEntry }
+  | { kind: 'bigEdit'; entry: RemoteEntry };
 
 type PendingUpload = {
   name: string;
   localPath: string;
   existingIsFolder: boolean;
 };
+
+const BIG_FILE_BYTES = 5 * 1024 * 1024;
 
 const errorText = (error: unknown) => (typeof error === 'string' ? error : String(error));
 
@@ -34,6 +40,7 @@ const isInside = (element: HTMLElement, x: number, y: number) => {
 
 export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const { locale, messages } = useI18n();
+  const { settings } = useSettings();
   const text = messages.files;
   const [path, setPath] = useState<string | null>(null);
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
@@ -95,6 +102,17 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       isCurrent = false;
     };
   }, [sessionId, load, text]);
+
+  const edits = useEdits(sessionId);
+
+  const startEdit = (entry: RemoteEntry) => {
+    if ((entry.size ?? 0) > BIG_FILE_BYTES && editing?.kind !== 'bigEdit') {
+      setEditing({ kind: 'bigEdit', entry });
+      return;
+    }
+    setEditing(null);
+    void edits.open(entry.name, entry.path, settings.editorApp);
+  };
 
   const transfers = useTransfers(sessionId, () => {
     if (pathRef.current) {
@@ -215,7 +233,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
 
   const handleSubmitEdit = (event: FormEvent) => {
     event.preventDefault();
-    if (!editing || !sessionId || !path || editing.kind === 'delete') {
+    if (!editing || !sessionId || !path || editing.kind === 'delete' || editing.kind === 'bigEdit') {
       return;
     }
     const name = editing.name.trim();
@@ -416,8 +434,13 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                   </span>
                 </button>
               )}
-              {isSelected && !isRenaming && editing?.kind !== 'delete' && (
+              {isSelected && !isRenaming && editing?.kind !== 'delete' && editing?.kind !== 'bigEdit' && (
                 <div className="files__actions">
+                  {entry.kind === 'file' && (
+                    <button type="button" className="button button--outline files__primary" onClick={() => startEdit(entry)}>
+                      {text.edit}
+                    </button>
+                  )}
                   {entry.kind !== 'other' && (
                     <button type="button" className="button button--outline" onClick={() => void startDownload(entry)}>
                       {text.download}
@@ -437,6 +460,19 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                   >
                     {text.delete}
                   </button>
+                </div>
+              )}
+              {editing?.kind === 'bigEdit' && editing.entry.path === entry.path && (
+                <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.edit}>
+                  <p>{text.bigFile(entry.name, formatSize(entry.size ?? 0))}</p>
+                  <div className="files__actions">
+                    <button type="button" className="button button--outline" onClick={() => startEdit(entry)}>
+                      {text.openAnyway}
+                    </button>
+                    <button type="button" className="button button--ghost" autoFocus onClick={() => setEditing(null)}>
+                      {text.cancel}
+                    </button>
+                  </div>
                 </div>
               )}
               {editing?.kind === 'delete' && editing.entry.path === entry.path && (
@@ -466,6 +502,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
         })}
         {isDropTarget && path && <div className="files__drop">{text.dropHere(path)}</div>}
       </div>
+      <EditList edits={edits.edits} onResolve={edits.resolve} onStop={edits.stop} />
       <TransferList transfers={transfers.transfers} onCancel={transfers.cancel} onClearFinished={transfers.clearFinished} />
     </aside>
   );

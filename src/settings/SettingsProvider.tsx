@@ -9,6 +9,7 @@ const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   copyOnSelect: true,
   rightClickPaste: true,
+  editorApp: '',
 };
 
 const isThemePreference = (value: unknown): value is ThemePreference =>
@@ -20,11 +21,12 @@ const readStoredSettings = (): Settings => {
     if (typeof stored !== 'object' || stored === null) {
       return DEFAULT_SETTINGS;
     }
-    const { theme, copyOnSelect, rightClickPaste } = stored as Record<string, unknown>;
+    const { theme, copyOnSelect, rightClickPaste, editorApp } = stored as Record<string, unknown>;
     return {
       theme: isThemePreference(theme) ? theme : DEFAULT_SETTINGS.theme,
       copyOnSelect: typeof copyOnSelect === 'boolean' ? copyOnSelect : DEFAULT_SETTINGS.copyOnSelect,
       rightClickPaste: typeof rightClickPaste === 'boolean' ? rightClickPaste : DEFAULT_SETTINGS.rightClickPaste,
+      editorApp: typeof editorApp === 'string' ? editorApp : DEFAULT_SETTINGS.editorApp,
     };
   } catch {
     return DEFAULT_SETTINGS;
