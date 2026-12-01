@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { open as pickFiles, save as pickDestination } from '@tauri-apps/plugin-dialog';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { sftpCreateDir, sftpDelete, sftpHome, sftpList, sftpRename, type RemoteEntry } from '../backend';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
-import { formatModified, formatSize, isValidName, joinPath, parentPath } from './paths';
+import { dropPositionScale } from '../ui/platform';
+import { baseName, formatModified, formatSize, isValidName, joinPath, parentPath } from './paths';
+import { TransferList } from './TransferList';
+import { useTransfers } from './useTransfers';
 
 type FilesPanelProps = {
   sessionId: string | null;
@@ -14,7 +19,17 @@ type Editing =
   | { kind: 'rename'; entry: RemoteEntry; name: string }
   | { kind: 'delete'; entry: RemoteEntry };
 
+type PendingUpload = {
+  name: string;
+  localPath: string;
+};
+
 const errorText = (error: unknown) => (typeof error === 'string' ? error : String(error));
+
+const isInside = (element: HTMLElement, x: number, y: number) => {
+  const rect = element.getBoundingClientRect();
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+};
 
 export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const { locale, messages } = useI18n();
@@ -27,6 +42,11 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const [conflicts, setConflicts] = useState<PendingUpload[]>([]);
+  const [isDropTarget, setDropTarget] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const pathRef = useRef<string | null>(null);
+  const entriesRef = useRef<RemoteEntry[]>([]);
 
   const load = useCallback(
     async (target: string) => {
@@ -37,6 +57,8 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       setError(null);
       try {
         const listed = await sftpList(sessionId, target);
+        pathRef.current = target;
+        entriesRef.current = listed;
         setPath(target);
         setEntries(listed);
         setSelected(null);
@@ -72,6 +94,95 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       isCurrent = false;
     };
   }, [sessionId, load, text]);
+
+  const transfers = useTransfers(sessionId, () => {
+    if (pathRef.current) {
+      void load(pathRef.current);
+    }
+  });
+  const { upload } = transfers;
+
+  const requestUpload = useCallback(
+    (localPaths: string[]) => {
+      const folder = pathRef.current;
+      if (!folder) {
+        return;
+      }
+      const existing = new Set(entriesRef.current.map((entry) => entry.name));
+      const pending = localPaths.map((localPath) => ({ name: baseName(localPath), localPath }));
+      upload(
+        pending
+          .filter((item) => !existing.has(item.name))
+          .map((item) => ({ ...item, remotePath: joinPath(folder, item.name), replace: false })),
+      );
+      setConflicts((current) => [...current, ...pending.filter((item) => existing.has(item.name))]);
+    },
+    [upload],
+  );
+
+  const resolveConflict = (replace: boolean) => {
+    const [conflict, ...rest] = conflicts;
+    setConflicts(rest);
+    if (conflict && replace && pathRef.current) {
+      upload([{ ...conflict, remotePath: joinPath(pathRef.current, conflict.name), replace: true }]);
+    }
+  };
+
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+    let stop: (() => void) | null = null;
+    let isActive = true;
+    getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const panel = panelRef.current;
+        if (!panel || panel.offsetParent === null) {
+          return;
+        }
+        const payload = event.payload;
+        if (payload.type === 'leave') {
+          setDropTarget(false);
+          return;
+        }
+        const scale = dropPositionScale();
+        const inside = isInside(panel, payload.position.x / scale, payload.position.y / scale);
+        if (payload.type === 'drop') {
+          setDropTarget(false);
+          if (inside) {
+            requestUpload(payload.paths);
+          }
+          return;
+        }
+        setDropTarget(inside);
+      })
+      .then((unlisten) => {
+        if (isActive) {
+          stop = unlisten;
+        } else {
+          unlisten();
+        }
+      })
+      .catch((error: unknown) => console.warn('Drag and drop unavailable', error));
+    return () => {
+      isActive = false;
+      stop?.();
+    };
+  }, [sessionId, requestUpload]);
+
+  const chooseUploads = async () => {
+    const picked = await pickFiles({ multiple: true, directory: false, title: text.upload });
+    if (picked) {
+      requestUpload(Array.isArray(picked) ? picked : [picked]);
+    }
+  };
+
+  const startDownload = async (entry: RemoteEntry) => {
+    const destination = await pickDestination({ defaultPath: entry.name, title: text.download });
+    if (destination) {
+      void transfers.download(entry.name, entry.path, destination);
+    }
+  };
 
   const run = async (action: () => Promise<void>) => {
     if (!path) {
@@ -118,6 +229,8 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const open = (entry: RemoteEntry) => {
     if (entry.kind === 'dir') {
       void load(entry.path);
+    } else if (entry.kind === 'file') {
+      void startDownload(entry);
     }
   };
 
@@ -125,7 +238,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const isReady = sessionId !== null && path !== null;
 
   return (
-    <aside className="files" aria-label={text.title}>
+    <aside className={`files${isDropTarget ? ' files--drop' : ''}`} aria-label={text.title} ref={panelRef}>
       <div className="files__toolbar">
         <button
           type="button"
@@ -162,6 +275,16 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
         </button>
         <button
           type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.upload}
+          title={text.upload}
+          disabled={!isReady}
+          onClick={() => void chooseUploads()}
+        >
+          <Icon name="upload" size={14} />
+        </button>
+        <button
+          type="button"
           className={`button button--ghost button--icon files__tool${showHidden ? ' files__tool--on' : ''}`}
           aria-label={showHidden ? text.hideHidden : text.showHidden}
           aria-pressed={showHidden}
@@ -185,6 +308,20 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
         <p className="files__error" role="alert">
           {error}
         </p>
+      )}
+
+      {conflicts.length > 0 && (
+        <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.conflict(conflicts[0].name)}>
+          <p>{text.conflict(conflicts[0].name)}</p>
+          <div className="files__actions">
+            <button type="button" className="button button--outline" onClick={() => resolveConflict(true)}>
+              {text.replace}
+            </button>
+            <button type="button" className="button button--ghost" autoFocus onClick={() => resolveConflict(false)}>
+              {text.skip}
+            </button>
+          </div>
+        </div>
       )}
 
       {editing?.kind === 'newFolder' && (
@@ -258,6 +395,11 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
               )}
               {isSelected && !isRenaming && editing?.kind !== 'delete' && (
                 <div className="files__actions">
+                  {entry.kind === 'file' && (
+                    <button type="button" className="button button--outline" onClick={() => void startDownload(entry)}>
+                      {text.download}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button--outline"
@@ -299,7 +441,9 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
             </div>
           );
         })}
+        {isDropTarget && path && <div className="files__drop">{text.dropHere(path)}</div>}
       </div>
+      <TransferList transfers={transfers.transfers} onCancel={transfers.cancel} onClearFinished={transfers.clearFinished} />
     </aside>
   );
 };
