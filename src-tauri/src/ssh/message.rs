@@ -10,6 +10,17 @@ pub enum Message {
     Authenticating {
         user: String,
     },
+    Through {
+        via: String,
+        host: String,
+        port: u16,
+    },
+    JumpUnreachable {
+        via: String,
+        host: String,
+        port: u16,
+        detail: String,
+    },
     HostKeyLearned,
     HostKeyNotSaved {
         detail: String,

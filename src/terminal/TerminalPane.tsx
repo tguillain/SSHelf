@@ -6,6 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connections/environments';
+import type { RouteResult } from '../connections/route';
 import type { Connection } from '../connections/types';
 import { formatBackendMessage } from '../i18n/backendMessage';
 import { useI18n } from '../i18n/useI18n';
@@ -23,6 +24,7 @@ import { TerminalSearch, type SearchDirection } from './TerminalSearch';
 
 type TerminalPaneProps = {
   connection: Connection;
+  route: RouteResult;
   label: string;
   fontSize: number;
   isVisible: boolean;
@@ -42,6 +44,7 @@ const openLink = (event: MouseEvent, uri: string) => {
 
 export const TerminalPane = ({
   connection,
+  route,
   label,
   fontSize,
   isVisible,
@@ -59,6 +62,8 @@ export const TerminalPane = ({
   const sessionRef = useRef<SshSession | null>(null);
   const onStatusChangeRef = useRef(onStatusChange);
   const connectionRef = useRef(connection);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const fontSizeRef = useRef(fontSize);
   const { messages } = useI18n();
   const messagesRef = useRef(messages);
@@ -172,6 +177,7 @@ export const TerminalPane = ({
       },
       onPrompt: setPrompt,
       messages: () => messagesRef.current,
+      currentRoute: () => routeRef.current,
     });
     const observer = new ResizeObserver(() => {
       if (container.offsetParent !== null) {
@@ -268,7 +274,7 @@ export const TerminalPane = ({
           <div className="pane__overlay">
             {prompt.kind === 'hostKey' ? (
               <HostKeyPrompt
-                connection={connection}
+                host={prompt.host}
                 algorithm={prompt.algorithm}
                 fingerprint={prompt.fingerprint}
                 onAnswer={(accept) => sessionRef.current?.answerHostKey(accept)}

@@ -8,7 +8,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
 
-use super::auth::Secret;
+use super::auth::HopSecret;
 use super::connect::{default_known_hosts, establish, ConnectContext, Established, TerminalSize};
 use super::errors::ConnectError;
 use super::events::SessionEvent;
@@ -56,8 +56,10 @@ impl SshState {
 pub struct ConnectRequest {
     pub session_id: String,
     pub connection: Connection,
-    pub secret: Option<String>,
-    pub remember_secret: bool,
+    #[serde(default)]
+    pub route: Vec<Connection>,
+    #[serde(default)]
+    pub secrets: Vec<HopSecret>,
     pub cols: u32,
     pub rows: u32,
 }
@@ -82,11 +84,9 @@ pub async fn ssh_connect(
     };
     let Established { handle, channel } = establish(
         context,
+        &request.route,
         &request.connection,
-        Secret {
-            value: request.secret.as_deref(),
-            remember: request.remember_secret,
-        },
+        &request.secrets,
         TerminalSize {
             cols: request.cols,
             rows: request.rows,

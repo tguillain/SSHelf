@@ -34,6 +34,8 @@ pub struct Connection {
     pub key_name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tunnels: Vec<Tunnel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jump_via: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

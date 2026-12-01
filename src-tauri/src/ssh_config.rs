@@ -10,6 +10,7 @@ pub struct ImportedHost {
     pub user: Option<String>,
     pub port: Option<u16>,
     pub identity_file: Option<String>,
+    pub proxy_jump: Option<String>,
 }
 
 fn ssh_dir() -> Result<PathBuf, String> {
@@ -95,6 +96,9 @@ pub fn parse_ssh_config(raw: &str) -> Vec<ImportedHost> {
             "identityfile" => current
                 .iter_mut()
                 .for_each(|host| host.identity_file = Some(value.to_string())),
+            "proxyjump" => current
+                .iter_mut()
+                .for_each(|host| host.proxy_jump = Some(value.to_string())),
             _ => {}
         }
     }
@@ -119,6 +123,7 @@ Host web-prod
 Host pi
   HostName=192.168.1.42
   User pi
+  ProxyJump bastion
 ";
         let hosts = parse_ssh_config(raw);
         assert_eq!(hosts.len(), 2);
@@ -130,8 +135,10 @@ Host pi
                 user: Some("deploy".into()),
                 port: Some(2222),
                 identity_file: Some("~/.ssh/prod_rsa".into()),
+                proxy_jump: None,
             }
         );
+        assert_eq!(hosts[1].proxy_jump.as_deref(), Some("bastion"));
         assert_eq!(hosts[1].host_name.as_deref(), Some("192.168.1.42"));
         assert_eq!(hosts[1].port, None);
     }

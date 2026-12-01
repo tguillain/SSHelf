@@ -21,6 +21,30 @@ pub struct Secret<'a> {
     pub remember: bool,
 }
 
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HopSecret {
+    pub connection_id: String,
+    pub value: String,
+    pub remember: bool,
+}
+
+pub fn secret_for<'a>(secrets: &'a [HopSecret], connection_id: &str) -> Secret<'a> {
+    secrets
+        .iter()
+        .find(|secret| secret.connection_id == connection_id)
+        .map_or(
+            Secret {
+                value: None,
+                remember: false,
+            },
+            |secret| Secret {
+                value: Some(secret.value.as_str()),
+                remember: secret.remember,
+            },
+        )
+}
+
 pub async fn authenticate(
     handle: &mut Handle<ClientHandler>,
     connection: &Connection,

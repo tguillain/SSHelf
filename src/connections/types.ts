@@ -12,6 +12,7 @@ export type Connection = {
   auth: AuthMethod;
   keyName: string;
   tunnels?: Tunnel[];
+  jumpVia?: string;
 };
 
 export type Tunnel = {
@@ -27,4 +28,5 @@ export type ImportedHost = {
   user: string | null;
   port: number | null;
   identityFile: string | null;
+  proxyJump: string | null;
 };

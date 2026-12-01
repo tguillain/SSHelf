@@ -7,8 +7,11 @@ import {
   sshResize,
   sshWrite,
   toConnectError,
+  type HopSecret,
   type SessionEvent,
 } from '../backend';
+import type { RouteResult } from '../connections/route';
+import { withSecret } from '../connections/secrets';
 import type { Connection } from '../connections/types';
 import { formatBackendMessage, type BackendMessage } from '../i18n/backendMessage';
 import type { Messages } from '../i18n/types';
@@ -26,10 +29,11 @@ const NEWLINE = '\r\n';
 export type SecretKind = 'password' | 'passphrase';
 
 export type SessionPrompt =
-  | { kind: 'hostKey'; algorithm: string; fingerprint: string }
-  | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage };
+  | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage; connectionId: string };
 
 export type SessionCallbacks = {
+  currentRoute: () => RouteResult;
   onStatus: (status: SessionStatus) => void;
   onPrompt: (prompt: SessionPrompt | null) => void;
   messages: () => Messages;
@@ -53,6 +57,8 @@ export const createSshSession = (
   let phase: Phase = 'connecting';
   let sessionId: string | null = null;
   let isAwaitingHostKey = false;
+  let secrets: HopSecret[] = [];
+  let pendingSecretFor: string | null = null;
 
   const describe = (message: BackendMessage) => formatBackendMessage(callbacks.messages().backend, message);
 
@@ -79,10 +85,17 @@ export const createSshSession = (
     setPhase('closed');
   };
 
-  const connect = async (secret: string | null = null, rememberSecret = false) => {
+  const connect = async () => {
     const id = crypto.randomUUID();
     sessionId = id;
     setPhase('connecting');
+    const route = callbacks.currentRoute();
+    if (!route.ok) {
+      const message: BackendMessage =
+        route.problem === 'loop' ? { key: 'jumpLoop', name: route.name } : { key: 'jumpHostMissing', name: route.name };
+      showClosed(`✗ ${describe(message)}`, red);
+      return;
+    }
 
     const events = new Channel<SessionEvent>();
     events.onmessage = (event) => {
@@ -93,7 +106,13 @@ export const createSshSession = (
         terminal.write(`${blue('→')} ${describe(event.message)}${NEWLINE}`);
       } else if (event.kind === 'hostKeyPrompt') {
         isAwaitingHostKey = true;
-        callbacks.onPrompt({ kind: 'hostKey', algorithm: event.algorithm, fingerprint: event.fingerprint });
+        callbacks.onPrompt({
+          kind: 'hostKey',
+          host: event.host,
+          port: event.port,
+          algorithm: event.algorithm,
+          fingerprint: event.fingerprint,
+        });
       } else {
         showClosed(describe(event.reason), yellow);
       }
@@ -111,8 +130,8 @@ export const createSshSession = (
         {
           sessionId: id,
           connection: currentConnection(),
-          secret,
-          rememberSecret,
+          route: route.route,
+          secrets,
           cols: terminal.cols,
           rows: terminal.rows,
         },
@@ -136,10 +155,12 @@ export const createSshSession = (
       const error = toConnectError(raw);
       if (error.code === 'passwordRequired' || error.code === 'passphraseRequired') {
         sessionId = null;
+        pendingSecretFor = error.connectionId ?? currentConnection().id;
         callbacks.onPrompt({
           kind: 'secret',
           secretKind: error.code === 'passwordRequired' ? 'password' : 'passphrase',
           message: error.message,
+          connectionId: pendingSecretFor,
         });
         return;
       }
@@ -175,7 +196,13 @@ export const createSshSession = (
     },
     submitSecret: (secret, remember) => {
       callbacks.onPrompt(null);
-      void connect(secret, remember);
+      secrets = withSecret(secrets, {
+        connectionId: pendingSecretFor ?? currentConnection().id,
+        value: secret,
+        remember,
+      });
+      pendingSecretFor = null;
+      void connect();
     },
     cancelPrompt: () => {
       callbacks.onPrompt(null);

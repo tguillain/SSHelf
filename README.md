@@ -42,7 +42,9 @@ SSHelf puts all of that on a shelf.
 - **Command palette** (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> elsewhere):
   type a few letters to connect to a server, switch tabs, start tunnels, open the Files panel or
   the settings, without touching the mouse.
-- **Import from `~/.ssh/config`**: bring your existing hosts in with one click.
+- **Import from `~/.ssh/config`**: bring your existing hosts in with one click, `ProxyJump` included.
+- **Jump hosts**: reach servers behind a bastion. Pick any saved server under *Connect through*;
+  chains of several hops work too, and terminals, tunnels and files all follow the same route.
 - **Edit or duplicate** a saved connection: perfect for `web-01`, `web-02`, `web-03`…
 - **Username check**: a warning if a username has capital letters, since Linux usernames are
   case-sensitive and almost always lowercase.
@@ -163,7 +165,7 @@ SSHelf is just getting started. Here's what's next:
 - [x] Automatic updates
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts
 - [ ] Notarized macOS app and signed Windows installers (no first-launch warning)
-- [ ] Jump hosts (ProxyJump)
+- [x] Jump hosts (ProxyJump)
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
 now is the best time to shape where the project goes.

@@ -1,15 +1,14 @@
-import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
 
 type HostKeyPromptProps = {
-  connection: Connection;
+  host: string;
   algorithm: string;
   fingerprint: string;
   onAnswer: (accept: boolean) => void;
 };
 
-export const HostKeyPrompt = ({ connection, algorithm, fingerprint, onAnswer }: HostKeyPromptProps) => {
+export const HostKeyPrompt = ({ host, algorithm, fingerprint, onAnswer }: HostKeyPromptProps) => {
   const { messages } = useI18n();
 
   return (
@@ -18,7 +17,7 @@ export const HostKeyPrompt = ({ connection, algorithm, fingerprint, onAnswer }: 
       <Icon name="warning" size={18} />
     </div>
     <h3 id="host-key-title" className="prompt__title">
-      {messages.hostKey.title(connection.host)}
+      {messages.hostKey.title(host)}
     </h3>
     <p id="host-key-text" className="prompt__text">
       {messages.hostKey.text}

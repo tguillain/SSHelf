@@ -21,11 +21,22 @@ pub enum ErrorCode {
 pub struct ConnectError {
     pub code: ErrorCode,
     pub message: Message,
+    #[serde(rename = "connectionId", skip_serializing_if = "Option::is_none")]
+    pub connection_id: Option<String>,
 }
 
 impl ConnectError {
     pub fn new(code: ErrorCode, message: Message) -> Self {
-        Self { code, message }
+        Self {
+            code,
+            message,
+            connection_id: None,
+        }
+    }
+
+    pub fn for_connection(mut self, connection_id: &str) -> Self {
+        self.connection_id = Some(connection_id.to_string());
+        self
     }
 }
 

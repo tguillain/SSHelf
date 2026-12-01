@@ -73,6 +73,7 @@ export const en: Messages = {
     importConfig: 'Import ~/.ssh/config',
   },
   connectionRow: {
+    via: (name) => `via ${name}`,
     states: { connecting: 'Connecting', connected: 'Session open', closed: 'Session disconnected' },
     connectTo: (address, modifier) => `Connect to ${address} (${modifier}+click: new session)`,
     delete: (name) => `Delete ${name}`,
@@ -231,6 +232,12 @@ export const en: Messages = {
     userCaseWarning: (lowercase) =>
       `Usernames are case-sensitive on Linux and are almost always lowercase. Did you mean ${lowercase}?`,
     agentHelp: 'Uses the keys loaded in your SSH agent (OpenSSH or Pageant). SSHelf stores nothing.',
+    jumpVia: 'Connect through',
+    jumpNone: 'Nothing: connect directly',
+    jumpDeleted: 'A server that was deleted',
+    jumpThisComputer: 'This computer',
+    jumpRouteLabel: 'Route',
+    jumpHelp: (name) => `The host above is reached from ${name}, so it can be a private address.`,
     tunnels: 'Tunnels',
     tunnelsHelp: 'Start them from the server list. They only listen on this computer (127.0.0.1).',
     tunnelLocal: 'Port on this computer',
@@ -290,6 +297,10 @@ export const en: Messages = {
   backend: {
     connecting: ({ host, port }) => `Connecting to ${host}:${port}…`,
     authenticating: ({ user }) => `Authenticating as ${user}…`,
+    through: ({ via, host, port }) => `Through ${via} to ${host}:${port}…`,
+    jumpUnreachable: ({ via, host, port, detail }) => `${via} could not reach ${host}:${port}: ${detail}`,
+    jumpHostMissing: ({ name }) => `The jump host of ${name} no longer exists. Edit the connection to choose another.`,
+    jumpLoop: ({ name }) => `${name} is part of a loop of jump hosts. Edit the connection to fix it.`,
     hostKeyLearned: () => 'Fingerprint added to ~/.ssh/known_hosts',
     hostKeyNotSaved: ({ detail }) => `Fingerprint accepted but not saved: ${detail}`,
     networkError: ({ detail }) => `Network error: ${detail}`,

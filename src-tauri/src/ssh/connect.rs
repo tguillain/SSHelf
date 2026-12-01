@@ -3,9 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use russh::client::{self, Handle};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 
-use super::auth::{self, Secret};
+use super::auth::{self, secret_for, HopSecret};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::{ClientHandler, EventSink, PendingHostKeys};
@@ -80,11 +81,12 @@ async fn open_tcp(connection: &Connection) -> Result<TcpStream, ConnectError> {
 
 pub async fn establish(
     context: ConnectContext,
+    route: &[Connection],
     connection: &Connection,
-    secret: Secret<'_>,
+    secrets: &[HopSecret],
     size: TerminalSize,
 ) -> Result<Established, ConnectError> {
-    let handle = open_authenticated(context, connection, secret).await?;
+    let handle = open_authenticated(context, route, connection, secrets).await?;
     let channel = handle.channel_open_session().await?;
     channel
         .request_pty(false, TERMINAL_TYPE, size.cols, size.rows, 0, 0, &[])
@@ -93,38 +95,94 @@ pub async fn establish(
     Ok(Established { handle, channel })
 }
 
+trait Transport: AsyncRead + AsyncWrite + Unpin + Send {}
+
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Transport for T {}
+
+async fn reach(
+    previous: Option<(&Handle<ClientHandler>, &Connection)>,
+    hop: &Connection,
+    progress: &(dyn Fn(Message) + Sync),
+) -> Result<Box<dyn Transport>, ConnectError> {
+    let Some((jump, via)) = previous else {
+        progress(Message::Connecting {
+            host: hop.host.clone(),
+            port: hop.port,
+        });
+        return Ok(Box::new(open_tcp(hop).await?));
+    };
+    progress(Message::Through {
+        via: via.name.clone(),
+        host: hop.host.clone(),
+        port: hop.port,
+    });
+    let channel = jump
+        .channel_open_direct_tcpip(hop.host.clone(), u32::from(hop.port), "127.0.0.1", 0)
+        .await
+        .map_err(|error| {
+            ConnectError::new(
+                ErrorCode::Network,
+                Message::JumpUnreachable {
+                    via: via.name.clone(),
+                    host: hop.host.clone(),
+                    port: hop.port,
+                    detail: error.to_string(),
+                },
+            )
+        })?;
+    Ok(Box::new(channel.into_stream()))
+}
+
 pub async fn open_authenticated(
     context: ConnectContext,
+    route: &[Connection],
     connection: &Connection,
-    secret: Secret<'_>,
+    secrets: &[HopSecret],
 ) -> Result<Handle<ClientHandler>, ConnectError> {
     let events = context.events.clone();
     let progress = |message: Message| events(SessionEvent::Progress { message });
+    let mut opened: Vec<(Handle<ClientHandler>, &Connection)> = Vec::new();
 
-    progress(Message::Connecting {
-        host: connection.host.clone(),
-        port: connection.port,
-    });
-    let stream = open_tcp(connection).await?;
+    for hop in route.iter().chain(std::iter::once(connection)) {
+        let previous = opened.last().map(|(handle, via)| (handle, *via));
+        let stream = reach(previous, hop, &progress)
+            .await
+            .map_err(|error| error.for_connection(&hop.id))?;
+        let is_target = std::ptr::eq(hop, connection);
+        let keep_alive = if is_target {
+            opened.drain(..).map(|(handle, _)| handle).collect()
+        } else {
+            Vec::new()
+        };
+        let handler = ClientHandler {
+            session_id: context.session_id.clone(),
+            host: hop.host.clone(),
+            port: hop.port,
+            known_hosts: context.known_hosts.clone(),
+            events: context.events.clone(),
+            pending_host_keys: context.pending_host_keys.clone(),
+            keep_alive,
+        };
+        let mut handle = tokio::time::timeout(
+            HANDSHAKE_TIMEOUT,
+            client::connect_stream(client_config(), stream, handler),
+        )
+        .await
+        .map_err(|_| {
+            ConnectError::new(ErrorCode::Timeout, Message::HandshakeTimeout).for_connection(&hop.id)
+        })?
+        .map_err(|error| ConnectError::from(error).for_connection(&hop.id))?;
 
-    let handler = ClientHandler {
-        session_id: context.session_id,
-        host: connection.host.clone(),
-        port: connection.port,
-        known_hosts: context.known_hosts,
-        events: context.events,
-        pending_host_keys: context.pending_host_keys,
-    };
-    let mut handle = tokio::time::timeout(
-        HANDSHAKE_TIMEOUT,
-        client::connect_stream(client_config(), stream, handler),
-    )
-    .await
-    .map_err(|_| ConnectError::new(ErrorCode::Timeout, Message::HandshakeTimeout))??;
-
-    progress(Message::Authenticating {
-        user: connection.user.clone(),
-    });
-    auth::authenticate(&mut handle, connection, secret).await?;
-    Ok(handle)
+        progress(Message::Authenticating {
+            user: hop.user.clone(),
+        });
+        auth::authenticate(&mut handle, hop, secret_for(secrets, &hop.id))
+            .await
+            .map_err(|error| error.for_connection(&hop.id))?;
+        if is_target {
+            return Ok(handle);
+        }
+        opened.push((handle, hop));
+    }
+    unreachable!("the route always ends with the target connection")
 }

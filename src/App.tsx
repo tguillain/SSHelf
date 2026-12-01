@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from './backend';
-import { fromImportedHost } from './connections/fromImportedHost';
+import { importHosts } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
+import { resolveRoute } from './connections/route';
 import { useConnections } from './connections/useConnections';
 import { formatBackendMessage } from './i18n/backendMessage';
 import { useI18n } from './i18n/useI18n';
@@ -44,7 +45,7 @@ export const App = () => {
   const { settings, updateSettings } = useSettings();
   const { fontSize, zoomIn, zoomOut, resetZoom } = useFontSize();
   const updater = useUpdater();
-  const tunnels = useTunnels();
+  const tunnels = useTunnels((connection) => resolveRoute(connection, connectionsById));
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isPaletteOpen, setPaletteOpen] = useState(false);
@@ -125,7 +126,7 @@ export const App = () => {
         setImportMessage(messages.app.importNoHosts);
         return;
       }
-      const added = mergeConnections(hosts.map(fromImportedHost));
+      const added = mergeConnections(importHosts(hosts, connections));
       setImportMessage(added === 0 ? messages.app.importAllPresent : messages.app.imported(added));
     } catch (error) {
       setImportMessage(messages.app.importFailed(String(error)));
@@ -265,6 +266,7 @@ export const App = () => {
                   <TerminalPane
                     key={session.id}
                     connection={connection}
+                    route={resolveRoute(connection, connectionsById)}
                     label={sessionLabel(connection, session)}
                     fontSize={fontSize}
                     onStatusChange={(status) => sessions.setStatus(session.id, status)}
@@ -310,6 +312,7 @@ export const App = () => {
           mode={dialog.mode}
           initial={dialog.initial}
           privateKeys={privateKeys}
+          connections={connections}
           onCancel={() => setDialog(null)}
           onSave={handleSave}
         />
@@ -318,7 +321,7 @@ export const App = () => {
         <div className="overlay">
           {tunnelPrompt.kind === 'hostKey' ? (
             <HostKeyPrompt
-              connection={promptedConnection}
+              host={tunnelPrompt.host}
               algorithm={tunnelPrompt.algorithm}
               fingerprint={tunnelPrompt.fingerprint}
               onAnswer={(accept) => tunnels.answerHostKey(promptedConnection.id, accept)}
@@ -328,7 +331,9 @@ export const App = () => {
               key={formatBackendMessage(messages.backend, tunnelPrompt.message)}
               secretKind={tunnelPrompt.secretKind}
               message={formatBackendMessage(messages.backend, tunnelPrompt.message)}
-              onSubmit={(secret, remember) => void tunnels.start(promptedConnection, secret, remember)}
+              onSubmit={(secret, remember) =>
+                tunnels.submitSecret(promptedConnection, tunnelPrompt.connectionId, secret, remember)
+              }
               onCancel={() => tunnels.cancel(promptedConnection.id)}
             />
           )}

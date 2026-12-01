@@ -7,8 +7,11 @@ import {
   tunnelStart,
   tunnelStop,
   type ForwardStatus,
+  type HopSecret,
   type SessionEvent,
 } from '../backend';
+import type { RouteResult } from '../connections/route';
+import { withSecret } from '../connections/secrets';
 import type { Connection } from '../connections/types';
 import type { BackendMessage } from '../i18n/backendMessage';
 import type { SessionPrompt } from '../terminal/sshSession';
@@ -43,9 +46,12 @@ type PendingRetry = {
   timer: number;
 };
 
-type Start = (connection: Connection, secret?: string | null, rememberSecret?: boolean, retryAttempt?: number | null) => Promise<void>;
+type Start = (connection: Connection, retryAttempt?: number | null) => Promise<void>;
 
-export const useTunnels = () => {
+export const useTunnels = (routeOf: (connection: Connection) => RouteResult) => {
+  const routeOfRef = useRef(routeOf);
+  routeOfRef.current = routeOf;
+  const secrets = useRef(new Map<string, HopSecret[]>());
   const [runs, setRuns] = useState<Record<string, TunnelRun>>({});
   const attempts = useRef(new Map<string, number>());
   const retries = useRef(new Map<string, PendingRetry>());
@@ -80,7 +86,7 @@ export const useTunnels = () => {
     (connectionId: string) => {
       const pending = clearRetry(connectionId);
       if (pending) {
-        void startRef.current?.(pending.connection, null, false, pending.attempt);
+        void startRef.current?.(pending.connection, pending.attempt);
       }
     },
     [clearRetry],
@@ -103,9 +109,16 @@ export const useTunnels = () => {
   );
 
   const start = useCallback<Start>(
-    async (connection, secret = null, rememberSecret = false, retryAttempt = null) => {
+    async (connection, retryAttempt = null) => {
       const id = connection.id;
       clearRetry(id);
+      const route = routeOfRef.current(connection);
+      if (!route.ok) {
+        const message: BackendMessage =
+          route.problem === 'loop' ? { key: 'jumpLoop', name: route.name } : { key: 'jumpHostMissing', name: route.name };
+        patch(id, { ...STARTING, status: 'failed', error: message });
+        return;
+      }
       const attempt = (attempts.current.get(id) ?? 0) + 1;
       attempts.current.set(id, attempt);
       const isCurrent = () => attempts.current.get(id) === attempt;
@@ -117,7 +130,15 @@ export const useTunnels = () => {
           return;
         }
         if (event.kind === 'hostKeyPrompt') {
-          patch(id, { prompt: { kind: 'hostKey', algorithm: event.algorithm, fingerprint: event.fingerprint } });
+          patch(id, {
+            prompt: {
+              kind: 'hostKey',
+              host: event.host,
+              port: event.port,
+              algorithm: event.algorithm,
+              fingerprint: event.fingerprint,
+            },
+          });
         } else if (event.kind === 'closed') {
           if (event.reason.key === 'tunnelsStopped') {
             forget(id);
@@ -130,7 +151,10 @@ export const useTunnels = () => {
       };
 
       try {
-        const forwards = await tunnelStart({ connection, secret, rememberSecret }, events);
+        const forwards = await tunnelStart(
+          { connection, route: route.route, secrets: secrets.current.get(id) ?? [] },
+          events,
+        );
         if (!isCurrent()) {
           return;
         }
@@ -148,6 +172,7 @@ export const useTunnels = () => {
               kind: 'secret',
               secretKind: error.code === 'passwordRequired' ? 'password' : 'passphrase',
               message: error.message,
+              connectionId: error.connectionId ?? id,
             },
           });
           return;
@@ -188,6 +213,15 @@ export const useTunnels = () => {
     [forget],
   );
 
+  const submitSecret = useCallback(
+    (connection: Connection, hopId: string, value: string, remember: boolean) => {
+      const id = connection.id;
+      secrets.current.set(id, withSecret(secrets.current.get(id) ?? [], { connectionId: hopId, value, remember }));
+      void startRef.current?.(connection);
+    },
+    [],
+  );
+
   const answerHostKey = useCallback(
     (connectionId: string, accept: boolean) => {
       patch(connectionId, { prompt: null });
@@ -198,5 +232,5 @@ export const useTunnels = () => {
     [patch],
   );
 
-  return { runs, start, stop, answerHostKey, cancel: forget };
+  return { runs, start, stop, submitSecret, answerHostKey, cancel: forget };
 };
