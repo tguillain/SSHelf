@@ -50,6 +50,7 @@ export const Sidebar = ({
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<Environment, boolean>>({ prod: false, staging: false, perso: false });
   const normalizedQuery = query.trim().toLowerCase();
+  const namesById = new Map(connections.map((connection) => [connection.id, connection.name]));
 
   const groups = ENVIRONMENT_ORDER.map((environment) => ({
     environment,
@@ -115,6 +116,7 @@ export const Sidebar = ({
                     connection={connection}
                     status={statusOf(connection.id)}
                     tunnelStatus={tunnelStatusOf(connection.id)}
+                    jumpName={connection.jumpVia ? (namesById.get(connection.jumpVia) ?? null) : null}
                     isActive={connection.id === activeConnectionId}
                     onOpen={() => onOpen(connection.id)}
                     onOpenNew={() => onOpenNew(connection.id)}

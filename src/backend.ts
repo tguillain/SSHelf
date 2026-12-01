@@ -19,7 +19,7 @@ export const onOpenSettings = (handler: () => void) => listen('open-settings', h
 
 export type SessionEvent =
   | { kind: 'progress'; message: BackendMessage }
-  | { kind: 'hostKeyPrompt'; algorithm: string; fingerprint: string }
+  | { kind: 'hostKeyPrompt'; host: string; port: number; algorithm: string; fingerprint: string }
   | { kind: 'closed'; reason: BackendMessage };
 
 export type ConnectErrorCode =
@@ -37,13 +37,20 @@ export type ConnectErrorCode =
 export type ConnectError = {
   code: ConnectErrorCode;
   message: BackendMessage;
+  connectionId?: string;
+};
+
+export type HopSecret = {
+  connectionId: string;
+  value: string;
+  remember: boolean;
 };
 
 export type ConnectRequest = {
   sessionId: string;
   connection: Connection;
-  secret: string | null;
-  rememberSecret: boolean;
+  route: Connection[];
+  secrets: HopSecret[];
   cols: number;
   rows: number;
 };
@@ -75,8 +82,8 @@ export type ForwardStatus = {
 
 export type TunnelStartRequest = {
   connection: Connection;
-  secret: string | null;
-  rememberSecret: boolean;
+  route: Connection[];
+  secrets: HopSecret[];
 };
 
 export const tunnelHostKeySessionId = (connectionId: string) => `tunnel:${connectionId}`;

@@ -3,6 +3,10 @@ type NoParams = object;
 export type BackendMessageParams = {
   connecting: { host: string; port: number };
   authenticating: { user: string };
+  through: { via: string; host: string; port: number };
+  jumpUnreachable: { via: string; host: string; port: number; detail: string };
+  jumpHostMissing: { name: string };
+  jumpLoop: { name: string };
   hostKeyLearned: NoParams;
   hostKeyNotSaved: { detail: string };
   networkError: { detail: string };

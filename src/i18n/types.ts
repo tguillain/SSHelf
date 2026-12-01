@@ -76,6 +76,7 @@ export type Messages = {
     importConfig: string;
   };
   connectionRow: {
+    via: (name: string) => string;
     states: Record<SessionStatus, string>;
     connectTo: (address: string, modifier: string) => string;
     delete: (name: string) => string;
@@ -223,6 +224,12 @@ export type Messages = {
     privateKey: string;
     passwordHelp: string;
     agentHelp: string;
+    jumpVia: string;
+    jumpNone: string;
+    jumpDeleted: string;
+    jumpThisComputer: string;
+    jumpRouteLabel: string;
+    jumpHelp: (name: string) => string;
     tunnels: string;
     tunnelsHelp: string;
     tunnelLocal: string;

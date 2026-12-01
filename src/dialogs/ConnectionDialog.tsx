@@ -3,6 +3,7 @@ import { AUTH_METHOD_ORDER, ENVIRONMENT_COLORS, ENVIRONMENT_ORDER } from '../con
 import type { AuthMethod, Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { JumpField } from './JumpField';
 import { duplicateLocalPorts, isTunnelValid, parsePort, TunnelFields, type TunnelDraft } from './TunnelFields';
 
 export type DialogMode = 'create' | 'edit';
@@ -11,6 +12,7 @@ type ConnectionDialogProps = {
   mode: DialogMode;
   initial: Connection | null;
   privateKeys: string[];
+  connections: Connection[];
   onCancel: () => void;
   onSave: (connection: Connection) => void;
 };
@@ -24,6 +26,7 @@ type Draft = {
   auth: AuthMethod;
   keyName: string;
   tunnels: TunnelDraft[];
+  jumpVia: string;
 };
 
 const DEFAULT_KEY = 'id_ed25519';
@@ -43,9 +46,10 @@ const draftFrom = (connection: Connection): Draft => ({
     remoteHost: tunnel.remoteHost,
     remotePort: String(tunnel.remotePort),
   })),
+  jumpVia: connection.jumpVia ?? '',
 });
 
-export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave }: ConnectionDialogProps) => {
+export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCancel, onSave }: ConnectionDialogProps) => {
   const { messages } = useI18n();
   const knownKeys = privateKeys.length > 0 ? privateKeys : [DEFAULT_KEY];
   const keyChoices =
@@ -62,6 +66,7 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave 
           auth: 'key',
           keyName: keyChoices[0],
           tunnels: [],
+          jumpVia: '',
         },
   );
 
@@ -95,6 +100,7 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave 
         remoteHost: tunnel.remoteHost.trim(),
         remotePort: parsePort(tunnel.remotePort) ?? 0,
       })),
+      jumpVia: draft.jumpVia === '' ? undefined : draft.jumpVia,
     });
   };
 
@@ -240,6 +246,13 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, onCancel, onSave 
               <p className="field__help">{messages.dialog.agentHelp}</p>
             )}
           </fieldset>
+          <JumpField
+            connectionId={mode === 'edit' && initial ? initial.id : null}
+            jumpVia={draft.jumpVia}
+            connections={connections}
+            target={`${draft.host.trim() || '…'}:${draft.port || '22'}`}
+            onChange={(jumpVia) => update('jumpVia', jumpVia)}
+          />
           <TunnelFields tunnels={draft.tunnels} onChange={(tunnels) => update('tunnels', tunnels)} />
         </div>
 

@@ -11,6 +11,7 @@ type ConnectionRowProps = {
   connection: Connection;
   status: SessionStatus | null;
   tunnelStatus: TunnelDisplayStatus | null;
+  jumpName: string | null;
   isActive: boolean;
   onOpen: () => void;
   onOpenNew: () => void;
@@ -26,6 +27,7 @@ export const ConnectionRow = ({
   connection,
   status,
   tunnelStatus,
+  jumpName,
   isActive,
   onOpen,
   onOpenNew,
@@ -69,7 +71,10 @@ export const ConnectionRow = ({
         </span>
         <span className="connection__text">
           <span className="connection__name">{connection.name}</span>
-          <span className="connection__address">{address}</span>
+          <span className="connection__address">
+            {address}
+            {jumpName && <span className="connection__via"> {messages.connectionRow.via(jumpName)}</span>}
+          </span>
         </span>
         {status && (
           <>

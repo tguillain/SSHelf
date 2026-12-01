@@ -73,6 +73,7 @@ export const fr: Messages = {
     importConfig: 'Importer ~/.ssh/config',
   },
   connectionRow: {
+    via: (name) => `via ${name}`,
     states: { connecting: 'Connexion en cours', connected: 'Session ouverte', closed: 'Session déconnectée' },
     connectTo: (address, modifier) => `Se connecter à ${address} (${modifier}+clic : nouvelle session)`,
     delete: (name) => `Supprimer ${name}`,
@@ -231,6 +232,12 @@ export const fr: Messages = {
     userCaseWarning: (lowercase) =>
       `Sous Linux, les noms d’utilisateur respectent la casse et sont presque toujours en minuscules. Vouliez-vous dire ${lowercase} ?`,
     agentHelp: 'Utilise les clés chargées dans l’agent SSH (OpenSSH ou Pageant). Rien n’est stocké par SSHelf.',
+    jumpVia: 'Se connecter via',
+    jumpNone: 'Rien : connexion directe',
+    jumpDeleted: 'Un serveur supprimé',
+    jumpThisComputer: 'Cet ordinateur',
+    jumpRouteLabel: 'Trajet',
+    jumpHelp: (name) => `L’hôte ci-dessus est joint depuis ${name} : il peut donc s’agir d’une adresse privée.`,
     tunnels: 'Tunnels',
     tunnelsHelp: 'Démarrez-les depuis la liste des serveurs. Ils n’écoutent que sur cet ordinateur (127.0.0.1).',
     tunnelLocal: 'Port sur cet ordinateur',
@@ -291,6 +298,10 @@ export const fr: Messages = {
   backend: {
     connecting: ({ host, port }) => `Connexion à ${host}:${port}…`,
     authenticating: ({ user }) => `Authentification de ${user}…`,
+    through: ({ via, host, port }) => `Via ${via} vers ${host}:${port}…`,
+    jumpUnreachable: ({ via, host, port, detail }) => `${via} n’a pas pu joindre ${host}:${port} : ${detail}`,
+    jumpHostMissing: ({ name }) => `Le serveur de rebond de ${name} n’existe plus. Modifiez la connexion pour en choisir un autre.`,
+    jumpLoop: ({ name }) => `${name} fait partie d’une boucle de serveurs de rebond. Modifiez la connexion pour la corriger.`,
     hostKeyLearned: () => 'Empreinte ajoutée à ~/.ssh/known_hosts',
     hostKeyNotSaved: ({ detail }) => `Empreinte acceptée mais non enregistrée : ${detail}`,
     networkError: ({ detail }) => `Erreur réseau : ${detail}`,

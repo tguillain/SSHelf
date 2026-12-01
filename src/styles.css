@@ -1099,6 +1099,37 @@ select:focus-visible {
   overflow-y: auto;
 }
 
+.connection__via {
+  color: var(--faint);
+}
+
+.jump__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.jump__hop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jump__arrow {
+  color: var(--faint);
+}
+
+.jump__name {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
 .tunnels {
   display: flex;
   flex-direction: column;
