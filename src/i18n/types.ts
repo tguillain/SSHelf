@@ -91,7 +91,7 @@ export type Messages = {
     newSession: (name: string) => string;
     newSessionTitle: (modifier: string) => string;
     tunnels: (name: string) => string;
-    tunnelStates: Record<'off' | 'connecting' | 'on' | 'failed', string>;
+    tunnelStates: Record<'off' | 'connecting' | 'reconnecting' | 'on' | 'failed', string>;
   };
   files: {
     title: string;
@@ -197,6 +197,8 @@ export type Messages = {
     failed: (name: string) => string;
     portFailed: (port: number, detail: string) => string;
     via: (name: string, target: string) => string;
+    reconnecting: string;
+    reconnectAttempt: (attempt: number, total: number) => string;
   };
   environments: Record<Environment, { name: string; badge: string }>;
   auth: {

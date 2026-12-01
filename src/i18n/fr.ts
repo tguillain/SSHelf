@@ -91,6 +91,7 @@ export const fr: Messages = {
     tunnelStates: {
       off: 'Démarrer les tunnels',
       connecting: 'Démarrage des tunnels…',
+      reconnecting: 'Connexion perdue : reconnexion…',
       on: 'Tunnels actifs : cliquez pour arrêter',
       failed: 'Échec des tunnels : cliquez pour réessayer',
     },
@@ -199,6 +200,8 @@ export const fr: Messages = {
     failed: (name) => `${name} : échec des tunnels`,
     portFailed: (port, detail) => `Port ${port} sur cet ordinateur : ${detail}`,
     via: (name, target) => `${name} → ${target}`,
+    reconnecting: 'Reconnexion…',
+    reconnectAttempt: (attempt, total) => `Connexion perdue. Reconnexion (essai ${attempt} sur ${total})…`,
   },
   environments: {
     prod: { name: 'Production', badge: 'PROD' },

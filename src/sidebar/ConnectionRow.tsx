@@ -3,14 +3,14 @@ import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connect
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
-import type { TunnelStatus } from '../tunnels/useTunnels';
+import type { TunnelDisplayStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
 import { modifierKey } from '../ui/platform';
 
 type ConnectionRowProps = {
   connection: Connection;
   status: SessionStatus | null;
-  tunnelStatus: TunnelStatus | null;
+  tunnelStatus: TunnelDisplayStatus | null;
   isActive: boolean;
   onOpen: () => void;
   onOpenNew: () => void;
@@ -81,13 +81,17 @@ export const ConnectionRow = ({
       {!isConfirmingDelete && (connection.tunnels?.length ?? 0) > 0 && (
         <button
           type="button"
-          className={`connection__action connection__tunnel${tunnelStatus ? ` connection__tunnel--${tunnelStatus}` : ''}`}
+          className={`connection__action connection__tunnel${tunnelStatus ? ` connection__tunnel--${tunnelStatus === 'reconnecting' ? 'connecting' : tunnelStatus}` : ''}`}
           onClick={onToggleTunnels}
           aria-label={messages.connectionRow.tunnels(connection.name)}
-          aria-pressed={tunnelStatus === 'on' || tunnelStatus === 'connecting'}
+          aria-pressed={tunnelStatus === 'on' || tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting'}
           title={messages.connectionRow.tunnelStates[tunnelStatus ?? 'off']}
         >
-          <Icon name={tunnelStatus === 'connecting' ? 'spinner' : 'tunnel'} size={14} className={tunnelStatus === 'connecting' ? 'spin' : undefined} />
+          <Icon
+            name={tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting' ? 'spinner' : 'tunnel'}
+            size={14}
+            className={tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting' ? 'spin' : undefined}
+          />
         </button>
       )}
       {!isConfirmingDelete && (

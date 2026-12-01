@@ -1729,6 +1729,17 @@ select:focus-visible {
   cursor: pointer;
 }
 
+.tunnels-badge__button--reconnecting {
+  background: var(--yellow-tint);
+  color: var(--yellow);
+}
+
+.tunnels-badge__note {
+  margin: 2px 8px 4px;
+  color: var(--faint);
+  line-height: 1.45;
+}
+
 .tunnels-badge__button--failed {
   background: var(--red-tint);
   color: var(--red);
