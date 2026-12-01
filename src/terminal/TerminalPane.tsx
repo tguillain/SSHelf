@@ -13,6 +13,7 @@ import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import { useSettings } from '../settings/useSettings';
 import { FilesPanel } from '../files/FilesPanel';
+import type { SnippetRequest } from '../snippets/types';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
@@ -34,6 +35,7 @@ type TerminalPaneProps = {
   onCloseFiles: () => void;
   onFocus: () => void;
   onStatusChange: (status: SessionStatus) => void;
+  snippetRequest: SnippetRequest | null;
 };
 
 const openLink = (event: MouseEvent, uri: string) => {
@@ -54,6 +56,7 @@ export const TerminalPane = ({
   onCloseFiles,
   onFocus,
   onStatusChange,
+  snippetRequest,
 }: TerminalPaneProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -77,6 +80,18 @@ export const TerminalPane = ({
   useEffect(() => {
     onStatusChangeRef.current = onStatusChange;
   }, [onStatusChange]);
+
+  useEffect(() => {
+    const terminal = terminalRef.current;
+    if (!terminal || !snippetRequest) {
+      return;
+    }
+    terminal.paste(snippetRequest.command);
+    if (snippetRequest.run) {
+      terminal.input('\r');
+    }
+    terminal.focus();
+  }, [snippetRequest]);
 
   useEffect(() => {
     messagesRef.current = messages;

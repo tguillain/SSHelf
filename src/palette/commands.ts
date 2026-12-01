@@ -3,11 +3,12 @@ import type { Locale, Messages } from '../i18n/types';
 import type { Session } from '../sessions/useSessions';
 import { sessionLabel } from '../sessions/sessionLabel';
 import type { ThemePreference } from '../settings/types';
+import type { Snippet } from '../snippets/types';
 import type { TunnelStatus } from '../tunnels/useTunnels';
 import type { IconName } from '../ui/Icon';
 import { fuzzyMatch } from './fuzzy';
 
-export type CommandGroup = 'servers' | 'tabs' | 'actions';
+export type CommandGroup = 'servers' | 'tabs' | 'snippets' | 'actions';
 
 export type Command = {
   id: string;
@@ -15,6 +16,8 @@ export type Command = {
   title: string;
   subtitle?: string;
   hint?: string;
+  enterHint?: string;
+  alternateHint?: string;
   icon: IconName;
   keywords?: string;
   isPrimary: boolean;
@@ -37,6 +40,8 @@ export type PaletteActions = {
   openSettings: () => void;
   setTheme: (theme: ThemePreference) => void;
   switchLanguage: () => void;
+  sendSnippet: (snippet: Snippet, run: boolean) => void;
+  newSnippet: () => void;
 };
 
 export type PaletteContext = {
@@ -49,6 +54,8 @@ export type PaletteContext = {
   theme: ThemePreference;
   locale: Locale;
   tunnelStatusOf: (connectionId: string) => TunnelStatus | null;
+  snippets: Snippet[];
+  canSendSnippets: boolean;
   messages: Messages;
   actions: PaletteActions;
 };
@@ -161,7 +168,26 @@ export const buildCommands = (context: PaletteContext): Command[] => {
       run: actions.toggleSplit,
     });
   }
+  if (context.canSendSnippets) {
+    for (const snippet of context.snippets) {
+      commands.push({
+        id: `snippet:${snippet.id}`,
+        group: 'snippets',
+        title: snippet.name,
+        subtitle: snippet.command.split('\n')[0],
+        hint: text.pasteSnippet,
+        enterHint: text.hintPaste,
+        alternateHint: text.hintPasteAndRun,
+        icon: 'snippet',
+        keywords: snippet.command,
+        isPrimary: true,
+        run: () => actions.sendSnippet(snippet, false),
+        runAlternate: () => actions.sendSnippet(snippet, true),
+      });
+    }
+  }
   commands.push(
+    { id: 'action:new-snippet', group: 'actions', title: text.newSnippet, icon: 'snippet', keywords: text.snippetKeywords, isPrimary: false, run: actions.newSnippet },
     { id: 'action:new-connection', group: 'actions', title: messages.sidebar.newConnection, icon: 'plus', isPrimary: true, run: actions.newConnection },
     { id: 'action:import', group: 'actions', title: messages.sidebar.importConfig, icon: 'download', isPrimary: true, run: actions.importConfig },
     { id: 'action:settings', group: 'actions', title: messages.settings.title, icon: 'settings', isPrimary: true, run: actions.openSettings },
@@ -200,7 +226,7 @@ export type Section = {
   items: RankedCommand[];
 };
 
-const GROUP_ORDER: CommandGroup[] = ['servers', 'tabs', 'actions'];
+const GROUP_ORDER: CommandGroup[] = ['servers', 'tabs', 'snippets', 'actions'];
 const PER_GROUP_LIMIT = 8;
 
 export const rankCommands = (commands: Command[], query: string, recentIds: string[]): Section[] => {
@@ -218,6 +244,7 @@ export const rankCommands = (commands: Command[], query: string, recentIds: stri
     return [
       { key: 'recent' as const, items: recent },
       { key: 'tabs' as const, items: rest('tabs') },
+      { key: 'snippets' as const, items: rest('snippets') },
       { key: 'servers' as const, items: rest('servers') },
       { key: 'actions' as const, items: rest('actions') },
     ].filter((section) => section.items.length > 0);

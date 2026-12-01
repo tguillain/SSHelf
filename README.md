@@ -40,8 +40,8 @@ SSHelf puts all of that on a shelf.
 ### Your connections, one click away
 - Saved connections **grouped by environment**: production, staging, personal.
 - **Command palette** (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> elsewhere):
-  type a few letters to connect to a server, switch tabs, start tunnels, open the Files panel or
-  the settings, without touching the mouse.
+  type a few letters to connect to a server, switch tabs, start tunnels, send a snippet, open the
+  Files panel or the settings, without touching the mouse.
 - **Import from `~/.ssh/config`**: bring your existing hosts in with one click, `ProxyJump` included.
 - **Jump hosts**: reach servers behind a bastion. Pick any saved server under *Connect through*;
   chains of several hops work too, and terminals, tunnels and files all follow the same route.
@@ -88,6 +88,9 @@ Tunnels run on their own connection, so opening or closing terminal tabs doesn't
 - Automatic resizing, 10,000 lines of scrollback, JetBrains Mono font.
 - **Search the scrollback**, **zoom** the font, **copy on select** and **paste with a right-click**.
 - **Clickable links**: <kbd>Ctrl</kbd>+click a URL to open it in your browser.
+- **Snippets**: save the commands you type often in the settings, then send them from the command
+  palette. <kbd>↵</kbd> pastes one into the active terminal so you can check it first,
+  <kbd>⌘</kbd>+<kbd>↵</kbd> also runs it. Multi-line snippets paste as one block.
 
 ### Security first
 - **Host key verification** against your `~/.ssh/known_hosts`: confirmation on first contact,
@@ -163,7 +166,8 @@ Download the installer for your system from the
 SSHelf is just getting started. Here's what's next:
 
 - [x] English interface
-- [x] Command palette (connect, switch tabs, tunnels, files, settings)
+- [x] Command palette (connect, switch tabs, tunnels, files, snippets, settings)
+- [x] Snippets: saved commands, sent from the palette
 - [x] **File browser** (SFTP): browse, manage, upload and download files and folders
 - [x] **Tunnels**: local, remote and SOCKS
 - [x] Automatic tunnel reconnection
