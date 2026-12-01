@@ -1,6 +1,6 @@
 [package]
 name = "sshelf"
-version = "0.7.1"
+version = "0.8.0"
 description = "Client SSH léger et moderne"
 edition = "2021"
 
