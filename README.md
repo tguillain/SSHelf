@@ -52,6 +52,14 @@ SSHelf puts all of that on a shelf.
 - **Split view** to keep two servers side by side.
 - Connection dropped? Press <kbd>Enter</kbd> to **reconnect**.
 
+### Files
+- A **Files** panel next to any terminal tab, on the same connection: no second login.
+- Browse folders, show hidden files, create folders, rename and delete.
+- **Upload** files and whole folders with a button or by **dragging them from Finder or Explorer**;
+  **download** them anywhere you choose. Progress, file counts and cancel for every transfer.
+- Safe by design: a file only gets its real name once it has fully arrived, uploading into an
+  existing folder asks before merging, and symbolic links are never followed.
+
 ### Tunnels
 - Reach a database or a web admin running on a server **from `localhost` on your computer**,
   the way `ssh -L` does: add tunnels in a connection's settings, for example `5432 → localhost:5432`.
@@ -140,7 +148,7 @@ SSHelf is just getting started. Here's what's next:
 
 - [x] English interface
 - [ ] Full command palette (<kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
-- [ ] Drag-and-drop **SFTP** file transfer
+- [x] **File browser** (SFTP): browse, manage, upload and download files and folders
 - [x] Local **tunnels** (port forwarding)
 - [ ] Remote and SOCKS tunnels, and automatic reconnection
 - [x] Light theme and a settings page
