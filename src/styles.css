@@ -1283,6 +1283,30 @@ select:focus-visible {
   color: var(--red);
 }
 
+.transfers__note {
+  padding-left: 19px;
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.transfers__failures {
+  margin: 2px 0 0 19px;
+  color: var(--red);
+  font-size: 11.5px;
+}
+
+.transfers__failures summary {
+  cursor: pointer;
+}
+
+.transfers__failures ul {
+  margin: 4px 0 0;
+  padding-left: 14px;
+  color: var(--text-soft);
+  line-height: 1.45;
+  word-break: break-all;
+}
+
 .transfers__reveal {
   padding: 0;
   border: 0;

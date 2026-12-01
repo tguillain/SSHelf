@@ -109,9 +109,24 @@ export const sftpRename = (sessionId: string, from: string, to: string) =>
 export const sftpDelete = (sessionId: string, path: string, isDir: boolean) =>
   invoke<void>('sftp_delete', { sessionId, path, isDir });
 
-export type TransferEvent = { kind: 'progress'; transferred: number; total: number | null };
+export type TransferEvent = {
+  kind: 'progress';
+  transferred: number;
+  total: number | null;
+  filesDone: number;
+  filesTotal: number;
+};
 
-export type TransferFailure = { code: 'cancelled' } | { code: 'folder' } | { code: 'failed'; detail: string };
+export type TransferProgress = Omit<TransferEvent, 'kind'>;
+
+export type TransferSummary = {
+  destination: string;
+  files: number;
+  skippedLinks: number;
+  failed: { path: string; detail: string }[];
+};
+
+export type TransferFailure = { code: 'cancelled' } | { code: 'failed'; detail: string };
 
 const isTransferFailure = (value: unknown): value is TransferFailure =>
   typeof value === 'object' && value !== null && 'code' in value;
@@ -119,20 +134,20 @@ const isTransferFailure = (value: unknown): value is TransferFailure =>
 export const toTransferFailure = (error: unknown): TransferFailure =>
   isTransferFailure(error) ? error : { code: 'failed', detail: String(error) };
 
-const progressChannel = (onProgress: (transferred: number, total: number | null) => void) => {
+const progressChannel = (onProgress: (progress: TransferProgress) => void) => {
   const channel = new Channel<TransferEvent>();
-  channel.onmessage = (event) => onProgress(event.transferred, event.total);
+  channel.onmessage = ({ kind: _kind, ...progress }) => onProgress(progress);
   return channel;
 };
 
 export const sftpUpload = (
   request: { sessionId: string; transferId: string; localPath: string; remotePath: string; replace: boolean },
-  onProgress: (transferred: number, total: number | null) => void,
-) => invoke<void>('sftp_upload', { ...request, progress: progressChannel(onProgress) });
+  onProgress: (progress: TransferProgress) => void,
+) => invoke<TransferSummary>('sftp_upload', { ...request, progress: progressChannel(onProgress) });
 
 export const sftpDownload = (
   request: { sessionId: string; transferId: string; remotePath: string; localPath: string },
-  onProgress: (transferred: number, total: number | null) => void,
-) => invoke<void>('sftp_download', { ...request, progress: progressChannel(onProgress) });
+  onProgress: (progress: TransferProgress) => void,
+) => invoke<TransferSummary>('sftp_download', { ...request, progress: progressChannel(onProgress) });
 
 export const sftpCancel = (transferId: string) => invoke<void>('sftp_cancel', { transferId });

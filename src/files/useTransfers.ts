@@ -1,19 +1,29 @@
 import { useCallback, useRef, useState } from 'react';
-import { sftpCancel, sftpDownload, sftpUpload, toTransferFailure } from '../backend';
+import {
+  sftpCancel,
+  sftpDownload,
+  sftpUpload,
+  toTransferFailure,
+  type TransferProgress,
+  type TransferSummary,
+} from '../backend';
 
 export type TransferDirection = 'upload' | 'download';
 
-export type TransferStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'folder';
+export type TransferStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export type Transfer = {
   id: string;
   direction: TransferDirection;
   name: string;
-  localPath: string;
+  isFolder: boolean;
   transferred: number;
   total: number | null;
+  filesDone: number;
+  filesTotal: number;
   status: TransferStatus;
   detail: string | null;
+  summary: TransferSummary | null;
 };
 
 export type UploadRequest = {
@@ -23,9 +33,23 @@ export type UploadRequest = {
   replace: boolean;
 };
 
-const FINISHED: TransferStatus[] = ['done', 'failed', 'cancelled', 'folder'];
+const FINISHED: TransferStatus[] = ['done', 'failed', 'cancelled'];
 
 export const isFinished = (transfer: Transfer) => FINISHED.includes(transfer.status);
+
+const newTransfer = (direction: TransferDirection, name: string, isFolder: boolean, status: TransferStatus): Transfer => ({
+  id: crypto.randomUUID(),
+  direction,
+  name,
+  isFolder,
+  transferred: 0,
+  total: null,
+  filesDone: 0,
+  filesTotal: 0,
+  status,
+  detail: null,
+  summary: null,
+});
 
 export const useTransfers = (sessionId: string | null, onUploaded: () => void) => {
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -38,13 +62,22 @@ export const useTransfers = (sessionId: string | null, onUploaded: () => void) =
     setTransfers((current) => current.map((transfer) => (transfer.id === id ? { ...transfer, ...changes } : transfer)));
   }, []);
 
+  const track = useCallback(
+    (id: string) => (progress: TransferProgress) =>
+      update(id, {
+        transferred: progress.transferred,
+        total: progress.total,
+        filesDone: progress.filesDone,
+        filesTotal: progress.filesTotal,
+      }),
+    [update],
+  );
+
   const settle = useCallback(
     (id: string, error: unknown) => {
       const failure = toTransferFailure(error);
       if (failure.code === 'cancelled') {
         update(id, { status: 'cancelled' });
-      } else if (failure.code === 'folder') {
-        update(id, { status: 'folder' });
       } else {
         update(id, { status: 'failed', detail: failure.detail });
       }
@@ -57,32 +90,21 @@ export const useTransfers = (sessionId: string | null, onUploaded: () => void) =
       if (!sessionId || requests.length === 0) {
         return;
       }
-      const added = requests.map((request) => ({ request, id: crypto.randomUUID() }));
-      setTransfers((current) => [
-        ...current,
-        ...added.map(({ request, id }) => ({
-          id,
-          direction: 'upload' as const,
-          name: request.name,
-          localPath: request.localPath,
-          transferred: 0,
-          total: null,
-          status: 'queued' as const,
-          detail: null,
-        })),
-      ]);
-      for (const { request, id } of added) {
+      const added = requests.map((request) => ({ request, transfer: newTransfer('upload', request.name, false, 'queued') }));
+      setTransfers((current) => [...current, ...added.map(({ transfer }) => transfer)]);
+      for (const { request, transfer } of added) {
+        const id = transfer.id;
         queue.current = queue.current.then(async () => {
           if (cancelledQueued.current.delete(id)) {
             return;
           }
           update(id, { status: 'running' });
           try {
-            await sftpUpload(
+            const summary = await sftpUpload(
               { sessionId, transferId: id, localPath: request.localPath, remotePath: request.remotePath, replace: request.replace },
-              (transferred, total) => update(id, { transferred, total }),
+              track(id),
             );
-            update(id, { status: 'done' });
+            update(id, { status: 'done', summary });
             onUploadedRef.current();
           } catch (error) {
             settle(id, error);
@@ -90,29 +112,24 @@ export const useTransfers = (sessionId: string | null, onUploaded: () => void) =
         });
       }
     },
-    [sessionId, settle, update],
+    [sessionId, settle, track, update],
   );
 
   const download = useCallback(
-    async (name: string, remotePath: string, localPath: string) => {
+    async (name: string, remotePath: string, localPath: string, isFolder: boolean) => {
       if (!sessionId) {
         return;
       }
-      const id = crypto.randomUUID();
-      setTransfers((current) => [
-        ...current,
-        { id, direction: 'download', name, localPath, transferred: 0, total: null, status: 'running', detail: null },
-      ]);
+      const transfer = newTransfer('download', name, isFolder, 'running');
+      setTransfers((current) => [...current, transfer]);
       try {
-        await sftpDownload({ sessionId, transferId: id, remotePath, localPath }, (transferred, total) =>
-          update(id, { transferred, total }),
-        );
-        update(id, { status: 'done' });
+        const summary = await sftpDownload({ sessionId, transferId: transfer.id, remotePath, localPath }, track(transfer.id));
+        update(transfer.id, { status: 'done', summary });
       } catch (error) {
-        settle(id, error);
+        settle(transfer.id, error);
       }
     },
-    [sessionId, settle, update],
+    [sessionId, settle, track, update],
   );
 
   const cancel = useCallback(

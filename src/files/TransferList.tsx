@@ -13,6 +13,8 @@ type TransferListProps = {
 const percentOf = (transfer: Transfer) =>
   transfer.total ? Math.min(100, Math.round((transfer.transferred / transfer.total) * 100)) : null;
 
+const isMultiFile = (transfer: Transfer) => transfer.isFolder || transfer.filesTotal > 1;
+
 export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferListProps) => {
   const { messages } = useI18n();
   const text = messages.files;
@@ -22,19 +24,22 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
   }
 
   const statusText = (transfer: Transfer) => {
+    const failedCount = transfer.summary?.failed.length ?? 0;
     switch (transfer.status) {
       case 'queued':
         return '…';
       case 'running': {
         const percent = percentOf(transfer);
-        return percent === null ? formatSize(transfer.transferred) : `${percent}%`;
+        const amount = percent === null ? formatSize(transfer.transferred) : `${percent}%`;
+        return isMultiFile(transfer) ? `${amount} · ${text.filesProgress(transfer.filesDone, transfer.filesTotal)}` : amount;
       }
       case 'done':
-        return text.transferDone;
+        if (failedCount > 0) {
+          return text.partial(failedCount, (transfer.summary?.files ?? 0) + failedCount);
+        }
+        return text.doneFiles(transfer.summary?.files ?? 1);
       case 'cancelled':
         return text.transferCancelled;
-      case 'folder':
-        return text.folderNotYet(transfer.name);
       case 'failed':
         return text.transferFailed(transfer.detail ?? '');
     }
@@ -53,11 +58,15 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
       <ul className="transfers__list">
         {transfers.map((transfer) => {
           const percent = percentOf(transfer);
-          const isProblem = transfer.status === 'failed' || transfer.status === 'folder';
+          const failedFiles = transfer.summary?.failed ?? [];
+          const skippedLinks = transfer.summary?.skippedLinks ?? 0;
+          const isProblem = transfer.status === 'failed' || failedFiles.length > 0;
+          const destination = transfer.summary?.destination ?? null;
           return (
-            <li key={transfer.id} className={`transfers__item transfers__item--${transfer.status}`}>
+            <li key={transfer.id} className={`transfers__item transfers__item--${isProblem ? 'problem' : transfer.status}`}>
               <div className="transfers__line">
                 <Icon name={transfer.direction === 'upload' ? 'up' : 'download'} size={13} className="transfers__direction" />
+                {isMultiFile(transfer) && <Icon name="folder" size={13} className="transfers__direction" />}
                 <span className="transfers__name">{transfer.name}</span>
                 {!isFinished(transfer) && (
                   <button
@@ -72,24 +81,43 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
                 )}
               </div>
               {transfer.status === 'running' && (
-                <div className="transfers__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
+                <div
+                  className="transfers__bar"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percent ?? undefined}
+                >
                   <div className="transfers__fill" style={{ width: `${percent ?? 0}%` }} />
                 </div>
               )}
               <div className={`transfers__status${isProblem ? ' transfers__status--problem' : ''}`}>
                 <span>{statusText(transfer)}</span>
-                {transfer.status === 'done' && transfer.direction === 'download' && (
+                {transfer.status === 'done' && transfer.direction === 'download' && destination && (
                   <button
                     type="button"
                     className="transfers__reveal"
                     onClick={() =>
-                      revealItemInDir(transfer.localPath).catch((error: unknown) => console.warn('Could not reveal', error))
+                      revealItemInDir(destination).catch((error: unknown) => console.warn('Could not reveal', error))
                     }
                   >
                     {text.showInFolder}
                   </button>
                 )}
               </div>
+              {skippedLinks > 0 && <div className="transfers__note">{text.skippedLinks(skippedLinks)}</div>}
+              {failedFiles.length > 0 && (
+                <details className="transfers__failures">
+                  <summary>{text.failedFiles}</summary>
+                  <ul>
+                    {failedFiles.map((file) => (
+                      <li key={file.path}>
+                        <span className="mono">{file.path}</span>: {file.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </li>
           );
         })}

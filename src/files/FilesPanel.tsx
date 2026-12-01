@@ -5,7 +5,7 @@ import { sftpCreateDir, sftpDelete, sftpHome, sftpList, sftpRename, type RemoteE
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
 import { dropPositionScale } from '../ui/platform';
-import { baseName, formatModified, formatSize, isValidName, joinPath, parentPath } from './paths';
+import { baseName, formatModified, formatSize, isValidName, joinLocalPath, joinPath, parentPath } from './paths';
 import { TransferList } from './TransferList';
 import { useTransfers } from './useTransfers';
 
@@ -22,6 +22,7 @@ type Editing =
 type PendingUpload = {
   name: string;
   localPath: string;
+  existingIsFolder: boolean;
 };
 
 const errorText = (error: unknown) => (typeof error === 'string' ? error : String(error));
@@ -108,12 +109,15 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       if (!folder) {
         return;
       }
-      const existing = new Set(entriesRef.current.map((entry) => entry.name));
-      const pending = localPaths.map((localPath) => ({ name: baseName(localPath), localPath }));
+      const existing = new Map(entriesRef.current.map((entry) => [entry.name, entry]));
+      const pending = localPaths.map((localPath) => {
+        const name = baseName(localPath);
+        return { name, localPath, existingIsFolder: existing.get(name)?.kind === 'dir' };
+      });
       upload(
         pending
           .filter((item) => !existing.has(item.name))
-          .map((item) => ({ ...item, remotePath: joinPath(folder, item.name), replace: false })),
+          .map(({ name, localPath }) => ({ name, localPath, remotePath: joinPath(folder, name), replace: false })),
       );
       setConflicts((current) => [...current, ...pending.filter((item) => existing.has(item.name))]);
     },
@@ -124,7 +128,9 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
     const [conflict, ...rest] = conflicts;
     setConflicts(rest);
     if (conflict && replace && pathRef.current) {
-      upload([{ ...conflict, remotePath: joinPath(pathRef.current, conflict.name), replace: true }]);
+      upload([
+        { name: conflict.name, localPath: conflict.localPath, remotePath: joinPath(pathRef.current, conflict.name), replace: true },
+      ]);
     }
   };
 
@@ -170,17 +176,24 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
     };
   }, [sessionId, requestUpload]);
 
-  const chooseUploads = async () => {
-    const picked = await pickFiles({ multiple: true, directory: false, title: text.upload });
+  const chooseUploads = async (directory: boolean) => {
+    const picked = await pickFiles({ multiple: true, directory, title: directory ? text.uploadFolder : text.upload });
     if (picked) {
       requestUpload(Array.isArray(picked) ? picked : [picked]);
     }
   };
 
   const startDownload = async (entry: RemoteEntry) => {
+    if (entry.kind === 'dir') {
+      const parent = await pickFiles({ directory: true, multiple: false, title: text.downloadFolderTitle });
+      if (typeof parent === 'string') {
+        void transfers.download(entry.name, entry.path, joinLocalPath(parent, entry.name), true);
+      }
+      return;
+    }
     const destination = await pickDestination({ defaultPath: entry.name, title: text.download });
     if (destination) {
-      void transfers.download(entry.name, entry.path, destination);
+      void transfers.download(entry.name, entry.path, destination, false);
     }
   };
 
@@ -279,9 +292,19 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
           aria-label={text.upload}
           title={text.upload}
           disabled={!isReady}
-          onClick={() => void chooseUploads()}
+          onClick={() => void chooseUploads(false)}
         >
           <Icon name="upload" size={14} />
+        </button>
+        <button
+          type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.uploadFolder}
+          title={text.uploadFolder}
+          disabled={!isReady}
+          onClick={() => void chooseUploads(true)}
+        >
+          <Icon name="folderUp" size={14} />
         </button>
         <button
           type="button"
@@ -312,10 +335,10 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
 
       {conflicts.length > 0 && (
         <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.conflict(conflicts[0].name)}>
-          <p>{text.conflict(conflicts[0].name)}</p>
+          <p>{conflicts[0].existingIsFolder ? text.conflictFolder(conflicts[0].name) : text.conflict(conflicts[0].name)}</p>
           <div className="files__actions">
             <button type="button" className="button button--outline" onClick={() => resolveConflict(true)}>
-              {text.replace}
+              {conflicts[0].existingIsFolder ? text.merge : text.replace}
             </button>
             <button type="button" className="button button--ghost" autoFocus onClick={() => resolveConflict(false)}>
               {text.skip}
@@ -395,7 +418,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
               )}
               {isSelected && !isRenaming && editing?.kind !== 'delete' && (
                 <div className="files__actions">
-                  {entry.kind === 'file' && (
+                  {entry.kind !== 'other' && (
                     <button type="button" className="button button--outline" onClick={() => void startDownload(entry)}>
                       {text.download}
                     </button>

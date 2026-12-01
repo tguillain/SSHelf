@@ -124,10 +124,18 @@ export type Messages = {
     transferDone: string;
     transferCancelled: string;
     transferFailed: (detail: string) => string;
-    folderNotYet: (name: string) => string;
+    uploadFolder: string;
+    downloadFolderTitle: string;
     conflict: (name: string) => string;
+    conflictFolder: (name: string) => string;
     replace: string;
+    merge: string;
     skip: string;
+    filesProgress: (done: number, total: number) => string;
+    doneFiles: (count: number) => string;
+    partial: (failed: number, total: number) => string;
+    skippedLinks: (count: number) => string;
+    failedFiles: string;
   };
   tunnels: {
     count: (count: number) => string;
