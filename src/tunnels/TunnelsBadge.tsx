@@ -4,6 +4,8 @@ import type { Connection } from '../connections/types';
 import { formatBackendMessage } from '../i18n/backendMessage';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { listenSide } from '../connections/tunnelSide';
+import { describeForward } from './describeForward';
 import { MAX_RECONNECT_ATTEMPTS, type TunnelRun } from './useTunnels';
 
 type TunnelsBadgeProps = {
@@ -120,28 +122,37 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
                 )}
                 {run.forwards.map((forward) => {
                   const tunnel = tunnelsById.get(forward.tunnelId);
-                  const address = `localhost:${forward.localPort}`;
+                  const kind = tunnel?.kind ?? 'local';
                   if (forward.error !== null) {
                     return (
                       <p key={forward.tunnelId} className="tunnels-badge__error">
-                        {messages.tunnels.portFailed(forward.localPort, forward.error)}
+                        {messages.tunnels.portFailed(
+                          forward.port,
+                          listenSide(kind),
+                          formatBackendMessage(messages.backend, forward.error),
+                        )}
                       </p>
                     );
                   }
+                  const row = describeForward(kind, forward.port, tunnel, messages.tunnels);
                   return (
                     <div key={forward.tunnelId} className="tunnels-badge__row">
-                      <span className="mono tunnels-badge__address">{address}</span>
-                      <span className="tunnels-badge__target">
-                        {tunnel ? `→ ${tunnel.remoteHost}:${tunnel.remotePort}` : ''}
-                      </span>
+                      <span className="mono tunnels-badge__address">{row.address}</span>
+                      {kind === 'socks' ? (
+                        <span className="tunnels-badge__target">
+                          <span className="tunnels-badge__tag">SOCKS5</span>
+                        </span>
+                      ) : (
+                        <span className="tunnels-badge__target">{row.target}</span>
+                      )}
                       <button
                         type="button"
                         className="button button--ghost button--icon tunnels-badge__copy"
-                        aria-label={messages.tunnels.copyAddress(address)}
-                        title={copied === address ? messages.tunnels.copied : messages.tunnels.copyAddress(address)}
-                        onClick={() => copy(address)}
+                        aria-label={messages.tunnels.copyAddress(row.copy)}
+                        title={copied === row.copy ? messages.tunnels.copied : messages.tunnels.copyAddress(row.copy)}
+                        onClick={() => copy(row.copy)}
                       >
-                        <Icon name={copied === address ? 'check' : 'copy'} size={13} />
+                        <Icon name={copied === row.copy ? 'check' : 'copy'} size={13} />
                       </button>
                     </div>
                   );

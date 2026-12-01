@@ -76,8 +76,8 @@ export const sshAnswerHostKey = (sessionId: string, accept: boolean) =>
 
 export type ForwardStatus = {
   tunnelId: string;
-  localPort: number;
-  error: string | null;
+  port: number;
+  error: BackendMessage | null;
 };
 
 export type TunnelStartRequest = {

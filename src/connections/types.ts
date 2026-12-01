@@ -15,9 +15,13 @@ export type Connection = {
   jumpVia?: string;
 };
 
+export type TunnelKind = 'local' | 'remote' | 'socks';
+
 export type Tunnel = {
   id: string;
+  kind?: TunnelKind;
   localPort: number;
+  localHost?: string;
   remoteHost: string;
   remotePort: number;
 };

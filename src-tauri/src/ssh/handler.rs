@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use russh::client;
 use russh::keys::{known_hosts, HashAlg, PublicKeyOrCertificate};
+use russh::{Channel, ChannelOpenFailure};
+use tokio::net::TcpStream;
 use tokio::sync::oneshot;
 
 use super::errors::HandlerError;
@@ -17,6 +19,8 @@ pub type PendingHostKeys = Arc<Mutex<HashMap<String, oneshot::Sender<bool>>>>;
 
 pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
 
+pub type RemoteForwards = Arc<Mutex<HashMap<u32, (String, u16)>>>;
+
 pub struct ClientHandler {
     pub session_id: String,
     pub host: String,
@@ -24,6 +28,7 @@ pub struct ClientHandler {
     pub known_hosts: PathBuf,
     pub events: EventSink,
     pub pending_host_keys: PendingHostKeys,
+    pub remote_forwards: RemoteForwards,
     #[allow(
         dead_code,
         reason = "held only to keep the jump hosts' connections open"
@@ -62,6 +67,41 @@ impl ClientHandler {
 
 impl client::Handler for ClientHandler {
     type Error = HandlerError;
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<client::Msg>,
+        _connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        let target = self
+            .remote_forwards
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&connected_port)
+            .cloned();
+        let Some((host, port)) = target else {
+            reply
+                .reject(ChannelOpenFailure::AdministrativelyProhibited)
+                .await;
+            return Ok(());
+        };
+        reply.accept().await;
+        tokio::spawn(async move {
+            let Ok(mut socket) = TcpStream::connect((host.as_str(), port)).await else {
+                let _ = channel.close().await;
+                return;
+            };
+            let _ = socket.set_nodelay(true);
+            let mut stream = channel.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut socket, &mut stream).await;
+        });
+        Ok(())
+    }
 
     async fn check_server_key(
         &mut self,

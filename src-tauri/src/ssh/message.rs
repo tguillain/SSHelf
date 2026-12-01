@@ -84,6 +84,10 @@ pub enum Message {
     SessionEnded,
     SessionClosed,
     TunnelsStopped,
+    PortUnavailable {
+        detail: String,
+    },
+    RemotePortRefused,
 }
 
 #[cfg(test)]

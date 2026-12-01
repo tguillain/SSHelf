@@ -38,12 +38,31 @@ pub struct Connection {
     pub jump_via: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TunnelKind {
+    #[default]
+    Local,
+    Remote,
+    Socks,
+}
+
+fn default_local_host() -> String {
+    "localhost".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Tunnel {
     pub id: String,
+    #[serde(default)]
+    pub kind: TunnelKind,
     pub local_port: u16,
+    #[serde(default = "default_local_host")]
+    pub local_host: String,
+    #[serde(default)]
     pub remote_host: String,
+    #[serde(default)]
     pub remote_port: u16,
 }
 
@@ -97,6 +116,16 @@ mod tests {
         assert_eq!(connection.tunnels.len(), 1);
         assert_eq!(connection.tunnels[0].local_port, 5432);
         assert_eq!(connection.tunnels[0].remote_host, "localhost");
-        assert_eq!(serde_json::to_string(&connection).unwrap(), json);
+        assert_eq!(connection.tunnels[0].kind, TunnelKind::Local);
+        assert_eq!(connection.tunnels[0].local_host, "localhost");
+    }
+
+    #[test]
+    fn remote_and_socks_tunnels_round_trip() {
+        let json = r#"[{"id":"r","kind":"remote","localPort":3000,"localHost":"localhost","remoteHost":"","remotePort":8080},{"id":"s","kind":"socks","localPort":1080,"localHost":"localhost","remoteHost":"","remotePort":0}]"#;
+        let tunnels: Vec<Tunnel> = serde_json::from_str(json).unwrap();
+        assert_eq!(tunnels[0].kind, TunnelKind::Remote);
+        assert_eq!(tunnels[1].kind, TunnelKind::Socks);
+        assert_eq!(serde_json::to_string(&tunnels).unwrap(), json);
     }
 }

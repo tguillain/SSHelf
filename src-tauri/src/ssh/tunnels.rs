@@ -17,12 +17,14 @@ use super::auth::HopSecret;
 use super::connect::{default_known_hosts, open_authenticated, ConnectContext};
 use super::errors::ConnectError;
 use super::events::SessionEvent;
-use super::handler::{ClientHandler, EventSink};
+use super::handler::{ClientHandler, EventSink, RemoteForwards};
 use super::message::Message;
 use super::session::SshState;
-use crate::connections::{Connection, Tunnel};
+use super::socks;
+use crate::connections::{Connection, Tunnel, TunnelKind};
 
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+const REMOTE_BIND_ADDRESS: &str = "localhost";
 
 struct Running {
     generation: u64,
@@ -81,8 +83,18 @@ pub struct TunnelStartRequest {
 #[serde(rename_all = "camelCase")]
 pub struct ForwardStatus {
     pub tunnel_id: String,
-    pub local_port: u16,
-    pub error: Option<String>,
+    pub port: u16,
+    pub error: Option<Message>,
+}
+
+impl ForwardStatus {
+    fn new(tunnel: &Tunnel, port: u16, error: Option<Message>) -> Self {
+        Self {
+            tunnel_id: tunnel.id.clone(),
+            port,
+            error,
+        }
+    }
 }
 
 pub fn host_key_session_id(connection_id: &str) -> String {
@@ -94,24 +106,67 @@ pub(super) async fn bind_all(
 ) -> (Vec<(TcpListener, Tunnel)>, Vec<ForwardStatus>) {
     let mut listeners = Vec::new();
     let mut statuses = Vec::new();
-    for tunnel in tunnels {
+    for tunnel in tunnels
+        .iter()
+        .filter(|tunnel| tunnel.kind != TunnelKind::Remote)
+    {
         match TcpListener::bind((Ipv4Addr::LOCALHOST, tunnel.local_port)).await {
             Ok(listener) => {
-                statuses.push(ForwardStatus {
-                    tunnel_id: tunnel.id.clone(),
-                    local_port: tunnel.local_port,
-                    error: None,
-                });
+                statuses.push(ForwardStatus::new(tunnel, tunnel.local_port, None));
                 listeners.push((listener, tunnel.clone()));
             }
-            Err(error) => statuses.push(ForwardStatus {
-                tunnel_id: tunnel.id.clone(),
-                local_port: tunnel.local_port,
-                error: Some(error.to_string()),
-            }),
+            Err(error) => statuses.push(ForwardStatus::new(
+                tunnel,
+                tunnel.local_port,
+                Some(Message::PortUnavailable {
+                    detail: error.to_string(),
+                }),
+            )),
         }
     }
     (listeners, statuses)
+}
+
+pub(super) async fn request_remote(
+    handle: &Handle<ClientHandler>,
+    tunnels: &[Tunnel],
+    forwards: &RemoteForwards,
+) -> Vec<ForwardStatus> {
+    let mut statuses = Vec::new();
+    for tunnel in tunnels
+        .iter()
+        .filter(|tunnel| tunnel.kind == TunnelKind::Remote)
+    {
+        let port = u32::from(tunnel.remote_port);
+        forwards
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(port, (tunnel.local_host.clone(), tunnel.local_port));
+        let error = match handle.tcpip_forward(REMOTE_BIND_ADDRESS, port).await {
+            Ok(_) => None,
+            Err(russh::Error::RequestDenied) => Some(Message::RemotePortRefused),
+            Err(error) => Some(Message::PortUnavailable {
+                detail: error.to_string(),
+            }),
+        };
+        if error.is_some() {
+            forwards
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&port);
+        }
+        statuses.push(ForwardStatus::new(tunnel, tunnel.remote_port, error));
+    }
+    statuses
+}
+
+fn in_tunnel_order(tunnels: &[Tunnel], mut statuses: Vec<ForwardStatus>) -> Vec<ForwardStatus> {
+    statuses.sort_by_key(|status| {
+        tunnels
+            .iter()
+            .position(|tunnel| tunnel.id == status.tunnel_id)
+    });
+    statuses
 }
 
 async fn forward(
@@ -135,11 +190,41 @@ async fn forward(
     let _ = tokio::io::copy_bidirectional(&mut socket, &mut stream).await;
 }
 
+async fn proxy(handle: Arc<Handle<ClientHandler>>, mut socket: TcpStream, origin: SocketAddr) {
+    let Ok(target) = socks::handshake(&mut socket).await else {
+        return;
+    };
+    let channel = handle
+        .channel_open_direct_tcpip(
+            target.host,
+            u32::from(target.port),
+            origin.ip().to_string(),
+            u32::from(origin.port()),
+        )
+        .await;
+    let Ok(channel) = channel else {
+        let _ = socks::reply(&mut socket, socks::REPLY_HOST_UNREACHABLE).await;
+        return;
+    };
+    if socks::reply(&mut socket, socks::REPLY_SUCCEEDED)
+        .await
+        .is_err()
+    {
+        return;
+    }
+    let mut stream = channel.into_stream();
+    let _ = tokio::io::copy_bidirectional(&mut socket, &mut stream).await;
+}
+
 async fn accept_loop(listener: TcpListener, handle: Arc<Handle<ClientHandler>>, tunnel: Tunnel) {
     let mut connections = JoinSet::new();
     while let Ok((socket, origin)) = listener.accept().await {
         let _ = socket.set_nodelay(true);
-        connections.spawn(forward(handle.clone(), socket, origin, tunnel.clone()));
+        if tunnel.kind == TunnelKind::Socks {
+            connections.spawn(proxy(handle.clone(), socket, origin));
+        } else {
+            connections.spawn(forward(handle.clone(), socket, origin, tunnel.clone()));
+        }
     }
 }
 
@@ -181,6 +266,7 @@ pub async fn tunnel_start(
 ) -> Result<Vec<ForwardStatus>, ConnectError> {
     let connection_id = request.connection.id.clone();
     state.stop(&connection_id);
+    let remote_forwards = RemoteForwards::default();
 
     let sink_channel = events.clone();
     let sink: EventSink = Arc::new(move |event| {
@@ -191,6 +277,7 @@ pub async fn tunnel_start(
         events: sink,
         pending_host_keys: ssh.pending_host_keys(),
         known_hosts: default_known_hosts(),
+        remote_forwards: remote_forwards.clone(),
     };
     let handle = open_authenticated(
         context,
@@ -200,8 +287,11 @@ pub async fn tunnel_start(
     )
     .await?;
 
-    let (listeners, statuses) = bind_all(&request.connection.tunnels).await;
-    if listeners.is_empty() {
+    let tunnels = &request.connection.tunnels;
+    let (listeners, mut statuses) = bind_all(tunnels).await;
+    statuses.extend(request_remote(&handle, tunnels, &remote_forwards).await);
+    let statuses = in_tunnel_order(tunnels, statuses);
+    if statuses.iter().all(|status| status.error.is_some()) {
         let _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
         return Ok(statuses);
     }
