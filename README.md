@@ -71,6 +71,7 @@ SSHelf puts all of that on a shelf.
 - Start and stop them with one click from the server list. They run on their own connection,
   so opening or closing terminal tabs doesn't affect them.
 - A badge in the status bar shows the running tunnels and copies their `localhost` address.
+- If the connection drops (sleep, a Wi-Fi change), tunnels **reconnect by themselves**.
 - Tunnels only listen on your own computer (`127.0.0.1`).
 
 ### A real terminal
@@ -156,7 +157,8 @@ SSHelf is just getting started. Here's what's next:
 - [x] Command palette (connect, switch tabs, tunnels, files, settings)
 - [x] **File browser** (SFTP): browse, manage, upload and download files and folders
 - [x] Local **tunnels** (port forwarding)
-- [ ] Remote and SOCKS tunnels, and automatic reconnection
+- [x] Automatic tunnel reconnection
+- [ ] Remote and SOCKS tunnels
 - [x] Light theme and a settings page
 - [x] Automatic updates
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts

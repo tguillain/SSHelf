@@ -21,7 +21,7 @@ import { isMac } from './ui/platform';
 import { HostKeyPrompt } from './terminal/HostKeyPrompt';
 import { SecretPrompt } from './terminal/SecretPrompt';
 import { TunnelsBadge } from './tunnels/TunnelsBadge';
-import { useTunnels } from './tunnels/useTunnels';
+import { displayStatus, useTunnels } from './tunnels/useTunnels';
 import { useUpdater } from './updates/useUpdater';
 import { buildCommands } from './palette/commands';
 import { CommandPalette } from './palette/CommandPalette';
@@ -227,7 +227,7 @@ export const App = () => {
           activeConnectionId={activeSession?.connectionId ?? null}
           searchRef={searchRef}
           statusOf={sessions.statusOfConnection}
-          tunnelStatusOf={(connectionId) => tunnels.runs[connectionId]?.status ?? null}
+          tunnelStatusOf={(connectionId) => displayStatus(tunnels.runs[connectionId])}
           importMessage={importMessage}
           onOpen={sessions.open}
           onOpenNew={sessions.openNew}

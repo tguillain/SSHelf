@@ -4,7 +4,7 @@ import type { Connection } from '../connections/types';
 import { formatBackendMessage } from '../i18n/backendMessage';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
-import type { TunnelRun } from './useTunnels';
+import { MAX_RECONNECT_ATTEMPTS, type TunnelRun } from './useTunnels';
 
 type TunnelsBadgeProps = {
   runs: Record<string, TunnelRun>;
@@ -28,6 +28,7 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
   const hasFailure = entries.some(
     ([, run]) => run.status === 'failed' || run.forwards.some((forward) => forward.error !== null),
   );
+  const isReconnecting = !hasFailure && entries.some(([, run]) => run.reconnectAttempt !== null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -69,12 +70,16 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
     <div className="tunnels-badge" ref={rootRef}>
       <button
         type="button"
-        className={`tunnels-badge__button${hasFailure ? ' tunnels-badge__button--failed' : ''}`}
+        className={`tunnels-badge__button${hasFailure ? ' tunnels-badge__button--failed' : ''}${isReconnecting ? ' tunnels-badge__button--reconnecting' : ''}`}
         aria-expanded={isOpen}
         onClick={() => setOpen((open) => !open)}
       >
-        <Icon name={hasFailure ? 'warning' : 'tunnel'} size={13} />
-        {messages.tunnels.count(openCount)}
+        <Icon
+          name={hasFailure ? 'warning' : isReconnecting ? 'spinner' : 'tunnel'}
+          size={13}
+          className={isReconnecting ? 'spin' : undefined}
+        />
+        {isReconnecting && openCount === 0 ? messages.tunnels.reconnecting : messages.tunnels.count(openCount)}
       </button>
       {isOpen && (
         <div className="tunnels-badge__panel" role="dialog" aria-label={messages.tunnels.listTitle}>
@@ -103,8 +108,15 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
                     </button>
                   )}
                 </header>
+                {run.reconnectAttempt !== null && run.status === 'connecting' && (
+                  <p className="tunnels-badge__note">
+                    {messages.tunnels.reconnectAttempt(run.reconnectAttempt, MAX_RECONNECT_ATTEMPTS)}
+                  </p>
+                )}
                 {run.error && (
-                  <p className="tunnels-badge__error">{formatBackendMessage(messages.backend, run.error)}</p>
+                  <p className={run.status === 'failed' ? 'tunnels-badge__error' : 'tunnels-badge__note'}>
+                    {formatBackendMessage(messages.backend, run.error)}
+                  </p>
                 )}
                 {run.forwards.map((forward) => {
                   const tunnel = tunnelsById.get(forward.tunnelId);

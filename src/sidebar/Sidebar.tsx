@@ -3,7 +3,7 @@ import { ENVIRONMENT_ORDER } from '../connections/environments';
 import type { Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
-import type { TunnelStatus } from '../tunnels/useTunnels';
+import type { TunnelDisplayStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
 import { paletteShortcut } from '../ui/platform';
 import { ConnectionRow } from './ConnectionRow';
@@ -13,7 +13,7 @@ type SidebarProps = {
   activeConnectionId: string | null;
   searchRef: RefObject<HTMLInputElement | null>;
   statusOf: (connectionId: string) => SessionStatus | null;
-  tunnelStatusOf: (connectionId: string) => TunnelStatus | null;
+  tunnelStatusOf: (connectionId: string) => TunnelDisplayStatus | null;
   importMessage: string | null;
   onOpen: (connectionId: string) => void;
   onOpenNew: (connectionId: string) => void;
