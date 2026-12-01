@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isDropped, RETRY_DELAYS_MS, retryDelay } from './retry';
 
-describe('tunnel reconnection', () => {
+describe('reconnection', () => {
   it('retries after 2, 5 and 15 seconds, then gives up', () => {
     expect([1, 2, 3].map(retryDelay)).toEqual(RETRY_DELAYS_MS);
     expect(RETRY_DELAYS_MS).toEqual([2_000, 5_000, 15_000]);

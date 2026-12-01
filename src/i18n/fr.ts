@@ -256,6 +256,10 @@ export const fr: Messages = {
   terminal: {
     productionWarning: 'Serveur de production — les commandes s’exécutent en direct',
     retryHint: 'Appuyez sur Entrée pour vous reconnecter.',
+    reconnectingIn: (seconds, attempt, total) =>
+      `Reconnexion dans ${seconds} s (essai ${attempt} sur ${total}). Appuyez sur Entrée pour vous reconnecter tout de suite.`,
+    reconnected: 'Reconnecté. C’est une nouvelle session : ce qui tournait dans la précédente s’est arrêté.',
+    networkBack: 'Le réseau est revenu. Reconnexion…',
     cancelled: 'Connexion annulée',
     authHelp: {
       title: 'Causes fréquentes :',

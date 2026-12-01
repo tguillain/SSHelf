@@ -15,7 +15,7 @@ import { withSecret } from '../connections/secrets';
 import type { Connection } from '../connections/types';
 import type { BackendMessage } from '../i18n/backendMessage';
 import type { SessionPrompt } from '../terminal/sshSession';
-import { isDropped, RETRY_DELAYS_MS, retryDelay } from './retry';
+import { isDropped, RETRY_DELAYS_MS, retryDelay } from '../connections/retry';
 
 export type TunnelStatus = 'connecting' | 'on' | 'failed';
 
