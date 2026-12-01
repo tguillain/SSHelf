@@ -16,7 +16,7 @@ use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::PendingHostKeys;
 use super::message::Message;
-use super::sftp::{download, join, list, open_sftp, remove_tree, upload, EntryKind, TransferFailure};
+use super::sftp::{download, join, list, open_sftp, remove_tree, upload, EntryKind, Progress, TransferFailure};
 use super::tunnels::{bind_all, supervise};
 use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
 
@@ -707,7 +707,7 @@ async fn sftp_upload_and_download_round_trip_with_progress() {
         "/home/backup.bin",
         false,
         &cancelled,
-        |done, total| uploaded.push((done, total)),
+        |progress: Progress| uploaded.push((progress.transferred, progress.total)),
     )
     .await
     .expect("envoi");
@@ -722,7 +722,7 @@ async fn sftp_upload_and_download_round_trip_with_progress() {
         "/home/backup.bin",
         &destination.to_string_lossy(),
         &cancelled,
-        |done, total| downloaded.push((done, total)),
+        |progress: Progress| downloaded.push((progress.transferred, progress.total)),
     )
     .await
     .expect("téléchargement");
@@ -732,7 +732,7 @@ async fn sftp_upload_and_download_round_trip_with_progress() {
 }
 
 #[tokio::test]
-async fn sftp_upload_replaces_cancels_and_refuses_folders() {
+async fn sftp_upload_replaces_and_cancels_without_leftovers() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let remote_root = dir.path().join("remote");
     std::fs::create_dir_all(remote_root.join("home")).expect("dossier distant");
@@ -747,22 +747,148 @@ async fn sftp_upload_replaces_cancels_and_refuses_folders() {
     let running = std::sync::atomic::AtomicBool::new(false);
     let local_notes = local.join("notes.txt").to_string_lossy().into_owned();
 
-    upload(&sftp, &local_notes, "/home/notes.txt", true, &running, |_, _| {})
+    upload(&sftp, &local_notes, "/home/notes.txt", true, &running, |_: Progress| {})
         .await
         .expect("remplacement");
     assert_eq!(std::fs::read(remote_root.join("home/notes.txt")).expect("fichier remplacé"), b"nouveau");
 
     let cancelled = std::sync::atomic::AtomicBool::new(true);
-    let result = upload(&sftp, &local_notes, "/home/cancelled.txt", false, &cancelled, |_, _| {}).await;
+    let result = upload(&sftp, &local_notes, "/home/cancelled.txt", false, &cancelled, |_: Progress| {}).await;
     assert_eq!(result, Err(TransferFailure::Cancelled));
     assert!(!remote_root.join("home/cancelled.txt").exists());
     assert!(!remote_root.join("home/cancelled.txt.sshelf-part").exists(), "un envoi annulé ne laisse rien");
 
-    let result = download(&sftp, "/home/notes.txt", &local.join("cancelled.txt").to_string_lossy(), &cancelled, |_, _| {}).await;
+    let result = download(&sftp, "/home/notes.txt", &local.join("cancelled.txt").to_string_lossy(), &cancelled, |_: Progress| {}).await;
     assert_eq!(result, Err(TransferFailure::Cancelled));
     assert!(!local.join("cancelled.txt").exists());
     assert!(!local.join("cancelled.txt.sshelf-part").exists(), "un téléchargement annulé ne laisse rien");
 
-    let result = upload(&sftp, &local.join("a-folder").to_string_lossy(), "/home/a-folder", false, &running, |_, _| {}).await;
-    assert_eq!(result, Err(TransferFailure::Folder));
+}
+
+fn write_tree(root: &Path) {
+    std::fs::create_dir_all(root.join("logs/2025")).expect("arborescence");
+    std::fs::create_dir_all(root.join("empty")).expect("dossier vide");
+    std::fs::write(root.join("readme.txt"), b"hello").expect("fichier");
+    std::fs::write(root.join("logs/app.log"), sample_bytes(300_000)).expect("fichier");
+    std::fs::write(root.join("logs/2025/old.log"), b"old").expect("fichier");
+}
+
+fn tree_listing(root: &Path) -> Vec<(String, Option<Vec<u8>>)> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("lecture") {
+            let path = entry.expect("entrée").path();
+            let relative = path.strip_prefix(root).expect("relatif").to_string_lossy().replace('\\', "/");
+            let metadata = std::fs::symlink_metadata(&path).expect("métadonnées");
+            if metadata.is_dir() {
+                found.push((format!("{relative}/"), None));
+                pending.push(path);
+            } else {
+                found.push((relative, std::fs::read(&path).ok()));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[tokio::test]
+async fn sftp_folder_round_trip_keeps_structure_and_skips_links() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home")).expect("dossier distant");
+    let local = dir.path().join("local");
+    write_tree(&local.join("project"));
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(local.join("project/logs"), local.join("project/logs-link")).expect("lien");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+    let running = std::sync::atomic::AtomicBool::new(false);
+
+    let mut updates = Vec::new();
+    let summary = upload(
+        &sftp,
+        &local.join("project").to_string_lossy(),
+        "/home/project",
+        false,
+        &running,
+        |progress: Progress| updates.push(progress),
+    )
+    .await
+    .expect("envoi du dossier");
+    assert_eq!(summary.files, 3);
+    assert!(summary.failed.is_empty());
+    assert_eq!(summary.skipped_links, u32::from(cfg!(unix)));
+    let last = updates.last().expect("progression");
+    assert_eq!((last.files_done, last.files_total), (3, 3));
+    assert_eq!(last.transferred, last.total.expect("taille totale"));
+
+    let mut expected = tree_listing(&local.join("project"));
+    expected.retain(|(path, _)| !path.starts_with("logs-link"));
+    assert_eq!(tree_listing(&remote_root.join("home/project")), expected, "même arborescence, dossier vide compris");
+
+    std::fs::create_dir_all(local.join("downloads/project")).expect("dossier déjà présent");
+    let summary = download(
+        &sftp,
+        "/home/project",
+        &local.join("downloads/project").to_string_lossy(),
+        &running,
+        |_: Progress| {},
+    )
+    .await
+    .expect("téléchargement du dossier");
+    assert_eq!(summary.files, 3);
+    assert!(summary.destination.ends_with("project (1)"), "un dossier existant n’est pas écrasé : {}", summary.destination);
+    assert_eq!(tree_listing(&local.join("downloads/project (1)")), expected);
+}
+
+#[tokio::test]
+async fn sftp_folder_upload_merges_and_reports_failures_without_stopping() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home/project")).expect("dossier distant");
+    std::fs::write(remote_root.join("home/project/readme.txt"), b"old remote").expect("fichier distant");
+    std::fs::write(remote_root.join("home/project/keep.txt"), b"untouched").expect("fichier distant");
+    let local = dir.path().join("local");
+    write_tree(&local.join("project"));
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+    let running = std::sync::atomic::AtomicBool::new(false);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(local.join("project/logs/2025/old.log"), std::fs::Permissions::from_mode(0o000))
+            .expect("fichier illisible");
+    }
+
+    let summary = upload(&sftp, &local.join("project").to_string_lossy(), "/home/project", true, &running, |_: Progress| {})
+        .await
+        .expect("fusion du dossier");
+    assert_eq!(std::fs::read(remote_root.join("home/project/readme.txt")).expect("remplacé"), b"hello");
+    assert_eq!(std::fs::read(remote_root.join("home/project/keep.txt")).expect("conservé"), b"untouched");
+    assert!(remote_root.join("home/project/logs/app.log").is_file());
+    if cfg!(unix) && !is_root() {
+        assert_eq!(summary.files, 2);
+        assert_eq!(summary.failed.len(), 1, "le fichier illisible est signalé");
+        assert!(summary.failed[0].path.ends_with("old.log"));
+    }
+
+    let cancelled = std::sync::atomic::AtomicBool::new(true);
+    let result = upload(&sftp, &local.join("project").to_string_lossy(), "/home/cancelled", false, &cancelled, |_: Progress| {}).await;
+    assert_eq!(result, Err(TransferFailure::Cancelled));
+    let leftovers: Vec<_> = tree_listing(&remote_root.join("home"))
+        .into_iter()
+        .filter(|(path, _)| path.ends_with(".sshelf-part"))
+        .collect();
+    assert!(leftovers.is_empty(), "aucun fichier partiel : {leftovers:?}");
+}
+
+fn is_root() -> bool {
+    std::env::var("USER").is_ok_and(|user| user == "root")
 }
