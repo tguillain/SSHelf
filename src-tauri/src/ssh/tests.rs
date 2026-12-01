@@ -572,6 +572,7 @@ async fn sftp_lists_creates_renames_and_deletes() {
     std::fs::write(home.join("app/logs/today.log"), b"aujourd'hui").expect("fichier");
     std::fs::write(home.join("Zeta.txt"), b"zeta").expect("fichier");
     std::fs::write(home.join(".env"), b"SECRET=1").expect("fichier");
+    #[cfg(unix)]
     std::os::unix::fs::symlink(home.join("app"), home.join("app-link")).expect("lien");
 
     let ssh_port = start_server_with_sftp("host_a", Some(dir.path().to_path_buf())).await;
@@ -583,10 +584,17 @@ async fn sftp_lists_creates_renames_and_deletes() {
 
     let entries = list(&sftp, &home_path).await.expect("liste du dossier");
     let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
-    assert_eq!(names, vec!["app", "app-link", ".env", "Zeta.txt"], "dossiers d’abord, puis fichiers, sans tenir compte de la casse");
-    let link = entries.iter().find(|entry| entry.name == "app-link").expect("lien listé");
-    assert_eq!(link.kind, EntryKind::Dir);
-    assert!(link.is_link);
+    let expected: &[&str] = if cfg!(unix) {
+        &["app", "app-link", ".env", "Zeta.txt"]
+    } else {
+        &["app", ".env", "Zeta.txt"]
+    };
+    assert_eq!(names, expected, "dossiers d’abord, puis fichiers, sans tenir compte de la casse");
+    if cfg!(unix) {
+        let link = entries.iter().find(|entry| entry.name == "app-link").expect("lien listé");
+        assert_eq!(link.kind, EntryKind::Dir);
+        assert!(link.is_link);
+    }
     let zeta = entries.iter().find(|entry| entry.name == "Zeta.txt").expect("fichier listé");
     assert_eq!(zeta.size, Some(4));
     assert_eq!(zeta.path, "/home/Zeta.txt");
@@ -601,5 +609,7 @@ async fn sftp_lists_creates_renames_and_deletes() {
 
     remove_tree(&sftp, &join(&home_path, "app")).await.expect("suppression récursive");
     assert!(!home.join("app").exists(), "le dossier et tout son contenu doivent disparaître");
-    assert!(home.join("app-link").symlink_metadata().is_ok(), "un lien vers le dossier n’est pas suivi");
+    if cfg!(unix) {
+        assert!(home.join("app-link").symlink_metadata().is_ok(), "un lien vers le dossier n’est pas suivi");
+    }
 }
