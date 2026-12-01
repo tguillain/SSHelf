@@ -14,13 +14,13 @@ use super::auth::HopSecret;
 use super::connect::{establish, open_authenticated, ConnectContext, Established, TerminalSize};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
-use super::handler::PendingHostKeys;
+use super::handler::{PendingHostKeys, RemoteForwards};
 use super::message::Message;
 use super::sftp::{
     download, join, list, open_sftp, remove_tree, upload, EntryKind, Progress, TransferFailure,
 };
-use super::tunnels::{bind_all, supervise};
-use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
+use super::tunnels::{bind_all, request_remote, supervise};
+use crate::connections::{AuthMethod, Connection, Environment, Tunnel, TunnelKind};
 
 const PASSWORD: &str = "bon-mot-de-passe";
 const PASSPHRASE: &str = "test-passphrase";
@@ -407,6 +407,49 @@ impl server::Handler for TestServer {
         });
         Ok(())
     }
+
+    async fn tcpip_forward(
+        &mut self,
+        address: &str,
+        port: &mut u32,
+        session: &mut Session,
+    ) -> Result<bool, Self::Error> {
+        let Ok(requested) = u16::try_from(*port) else {
+            return Ok(false);
+        };
+        let Ok(listener) = TcpListener::bind(("127.0.0.1", requested)).await else {
+            return Ok(false);
+        };
+        let bound = u32::from(listener.local_addr().map_or(0, |local| local.port()));
+        *port = bound;
+        let address = address.to_string();
+        let handle = session.handle();
+        let raw_channels = self.raw_channels.clone();
+        tokio::spawn(async move {
+            while let Ok((mut socket, origin)) = listener.accept().await {
+                let Ok(channel) = handle
+                    .channel_open_forwarded_tcpip(
+                        address.clone(),
+                        bound,
+                        origin.ip().to_string(),
+                        u32::from(origin.port()),
+                    )
+                    .await
+                else {
+                    continue;
+                };
+                raw_channels
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(channel.id());
+                tokio::spawn(async move {
+                    let mut stream = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut socket, &mut stream).await;
+                });
+            }
+        });
+        Ok(true)
+    }
 }
 
 async fn start_server(host_key_name: &str) -> u16 {
@@ -516,6 +559,7 @@ impl Client {
             }),
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
+            remote_forwards: Default::default(),
         };
         let secrets: Vec<HopSecret> = secret
             .map(|value| password_for(connection, value))
@@ -749,13 +793,22 @@ async fn start_echo_server() -> u16 {
 fn tunnel_to(remote_port: u16) -> Tunnel {
     Tunnel {
         id: "tunnel".into(),
+        kind: TunnelKind::Local,
         local_port: 0,
+        local_host: "localhost".into(),
         remote_host: "127.0.0.1".into(),
         remote_port,
     }
 }
 
 async fn authenticated_handle(port: u16) -> russh::client::Handle<super::handler::ClientHandler> {
+    authenticated_handle_with(port, RemoteForwards::default()).await
+}
+
+async fn authenticated_handle_with(
+    port: u16,
+    forwards: RemoteForwards,
+) -> russh::client::Handle<super::handler::ClientHandler> {
     let client = Client::new();
     let pending: PendingHostKeys = Arc::default();
     let answers = pending.clone();
@@ -774,6 +827,7 @@ async fn authenticated_handle(port: u16) -> russh::client::Handle<super::handler
         }),
         pending_host_keys: pending,
         known_hosts: client.known_hosts.clone(),
+        remote_forwards: forwards,
     };
     let target = connection(port, AuthMethod::Password, "");
     open_authenticated(context, &[], &target, &[password_for(&target, PASSWORD)])
@@ -844,6 +898,119 @@ async fn busy_local_port_is_reported_without_blocking_other_tunnels() {
         "le port occupé doit être signalé"
     );
     assert_eq!(statuses[1].error, None);
+}
+
+async fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+    listener.local_addr().expect("adresse locale").port()
+}
+
+async fn assert_echoes(stream: &mut TcpStream, message: &[u8]) {
+    stream.write_all(message).await.expect("écriture");
+    let mut received = vec![0; message.len()];
+    tokio::time::timeout(Duration::from_secs(5), stream.read_exact(&mut received))
+        .await
+        .expect("réponse dans les temps")
+        .expect("lecture");
+    assert_eq!(received, message);
+}
+
+fn remote_tunnel(server_port: u16, local_port: u16) -> Tunnel {
+    Tunnel {
+        id: "remote".into(),
+        kind: TunnelKind::Remote,
+        local_port,
+        local_host: "localhost".into(),
+        remote_host: String::new(),
+        remote_port: server_port,
+    }
+}
+
+#[tokio::test]
+async fn remote_tunnel_lets_the_server_reach_this_computer() {
+    let echo_port = start_echo_server().await;
+    let ssh_port = start_server("host_a").await;
+    let forwards = RemoteForwards::default();
+    let handle = authenticated_handle_with(ssh_port, forwards.clone()).await;
+    let server_port = free_port().await;
+
+    let statuses =
+        request_remote(&handle, &[remote_tunnel(server_port, echo_port)], &forwards).await;
+    assert_eq!(statuses.len(), 1);
+    assert_eq!(statuses[0].error, None);
+    assert_eq!(statuses[0].port, server_port);
+
+    for message in [&b"depuis le serveur"[..], &b"encore"[..]] {
+        let mut on_server = TcpStream::connect(("127.0.0.1", server_port))
+            .await
+            .expect("connexion au port du serveur");
+        assert_echoes(&mut on_server, message).await;
+    }
+}
+
+#[tokio::test]
+async fn refused_remote_port_is_reported() {
+    let ssh_port = start_server("host_a").await;
+    let taken = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+    let taken_port = taken.local_addr().expect("adresse locale").port();
+    let forwards = RemoteForwards::default();
+    let handle = authenticated_handle_with(ssh_port, forwards.clone()).await;
+
+    let statuses = request_remote(&handle, &[remote_tunnel(taken_port, 9)], &forwards).await;
+    assert_eq!(statuses[0].error, Some(Message::RemotePortRefused));
+    assert!(forwards
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_empty());
+}
+
+async fn socks_connect(proxy: std::net::SocketAddr, port: u16) -> (TcpStream, u8) {
+    let mut client = TcpStream::connect(proxy).await.expect("connexion au proxy");
+    client.write_all(&[5, 1, 0]).await.expect("salut SOCKS");
+    let mut choice = [0; 2];
+    client
+        .read_exact(&mut choice)
+        .await
+        .expect("méthode choisie");
+    assert_eq!(choice, [5, 0]);
+    let mut request = vec![5, 1, 0, 3, 9];
+    request.extend_from_slice(b"127.0.0.1");
+    request.extend_from_slice(&port.to_be_bytes());
+    client.write_all(&request).await.expect("demande SOCKS");
+    let mut reply = [0; 10];
+    tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut reply))
+        .await
+        .expect("réponse SOCKS dans les temps")
+        .expect("réponse SOCKS");
+    (client, reply[1])
+}
+
+#[tokio::test]
+async fn socks_tunnel_proxies_to_hosts_seen_from_the_server() {
+    let echo_port = start_echo_server().await;
+    let closed_port = free_port().await;
+    let ssh_port = start_server("host_a").await;
+    let handle = Arc::new(authenticated_handle(ssh_port).await);
+    let socks = Tunnel {
+        id: "socks".into(),
+        kind: TunnelKind::Socks,
+        remote_host: String::new(),
+        remote_port: 0,
+        ..tunnel_to(0)
+    };
+
+    let (listeners, statuses) = bind_all(&[socks]).await;
+    assert_eq!(statuses[0].error, None);
+    let proxy = listeners[0].0.local_addr().expect("adresse du proxy");
+    let (_stop, stopped) = tokio::sync::watch::channel(false);
+    tokio::spawn(supervise(handle, listeners, stopped));
+
+    let (mut client, code) = socks_connect(proxy, echo_port).await;
+    assert_eq!(code, 0);
+    assert_echoes(&mut client, b"via le proxy").await;
+
+    let (_, code) = socks_connect(proxy, closed_port).await;
+    assert_eq!(code, 4, "une cible injoignable doit être signalée");
 }
 
 #[tokio::test]
@@ -1397,6 +1564,7 @@ impl RouteClient {
             }),
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
+            remote_forwards: Default::default(),
         };
         establish(
             context,

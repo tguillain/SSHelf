@@ -69,13 +69,19 @@ SSHelf puts all of that on a shelf.
   never followed.
 
 ### Tunnels
-- Reach a database or a web admin running on a server **from `localhost` on your computer**,
-  the way `ssh -L` does: add tunnels in a connection's settings, for example `5432 → localhost:5432`.
-- Start and stop them with one click from the server list. They run on their own connection,
-  so opening or closing terminal tabs doesn't affect them.
-- A badge in the status bar shows the running tunnels and copies their `localhost` address.
+Add tunnels in a connection's settings, then start and stop them with one click from the server list.
+Three types, like their `ssh` equivalents:
+- **Local** (`ssh -L`): reach a database or a web admin running on a server **from `localhost` on your
+  computer**, for example `5432 → localhost:5432`.
+- **Remote** (`ssh -R`): let the server reach something running on your computer, for example port
+  `8080` on the server → your dev server on `localhost:3000`.
+- **SOCKS** (`ssh -D`): a SOCKS5 proxy on your computer (usually port `1080`). Point a browser or
+  `curl --socks5-hostname` at it, and traffic goes out through the server, which also resolves the names.
+
+Tunnels run on their own connection, so opening or closing terminal tabs doesn't affect them.
+- A badge in the status bar shows the running tunnels and copies their address.
 - If the connection drops (sleep, a Wi-Fi change), tunnels **reconnect by themselves**.
-- Tunnels only listen on your own computer (`127.0.0.1`).
+- Tunnels only listen on `127.0.0.1`: local and SOCKS tunnels on your computer, remote ones on the server.
 
 ### A real terminal
 - **WebGL-accelerated xterm.js** rendering: 256 colours, and `vim`, `htop` and `tmux` display properly.
@@ -159,9 +165,8 @@ SSHelf is just getting started. Here's what's next:
 - [x] English interface
 - [x] Command palette (connect, switch tabs, tunnels, files, settings)
 - [x] **File browser** (SFTP): browse, manage, upload and download files and folders
-- [x] Local **tunnels** (port forwarding)
+- [x] **Tunnels**: local, remote and SOCKS
 - [x] Automatic tunnel reconnection
-- [ ] Remote and SOCKS tunnels
 - [x] Light theme and a settings page
 - [x] Automatic updates
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts

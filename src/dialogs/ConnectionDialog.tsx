@@ -4,7 +4,14 @@ import type { AuthMethod, Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
 import { JumpField } from './JumpField';
-import { duplicateLocalPorts, isTunnelValid, parsePort, TunnelFields, type TunnelDraft } from './TunnelFields';
+import {
+  draftFromTunnel,
+  duplicatePorts,
+  isTunnelValid,
+  TunnelFields,
+  tunnelFromDraft,
+  type TunnelDraft,
+} from './TunnelFields';
 
 export type DialogMode = 'create' | 'edit';
 
@@ -40,12 +47,7 @@ const draftFrom = (connection: Connection): Draft => ({
   environment: connection.environment,
   auth: connection.auth,
   keyName: connection.keyName,
-  tunnels: (connection.tunnels ?? []).map((tunnel) => ({
-    id: tunnel.id,
-    localPort: String(tunnel.localPort),
-    remoteHost: tunnel.remoteHost,
-    remotePort: String(tunnel.remotePort),
-  })),
+  tunnels: (connection.tunnels ?? []).map(draftFromTunnel),
   jumpVia: connection.jumpVia ?? '',
 });
 
@@ -77,7 +79,7 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCa
   const isPortValid = port >= 1 && port <= MAX_PORT;
   const trimmedUser = draft.user.trim();
   const hasUppercaseUser = trimmedUser !== trimmedUser.toLowerCase();
-  const areTunnelsValid = draft.tunnels.every(isTunnelValid) && duplicateLocalPorts(draft.tunnels).size === 0;
+  const areTunnelsValid = draft.tunnels.every(isTunnelValid) && duplicatePorts(draft.tunnels).length === 0;
   const canSave = draft.name.trim() !== '' && draft.host.trim() !== '' && isPortValid && areTunnelsValid;
 
   const handleSubmit = (event: FormEvent) => {
@@ -94,12 +96,7 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCa
       environment: draft.environment,
       auth: draft.auth,
       keyName: draft.keyName,
-      tunnels: draft.tunnels.map((tunnel) => ({
-        id: tunnel.id,
-        localPort: parsePort(tunnel.localPort) ?? 0,
-        remoteHost: tunnel.remoteHost.trim(),
-        remotePort: parsePort(tunnel.remotePort) ?? 0,
-      })),
+      tunnels: draft.tunnels.map(tunnelFromDraft),
       jumpVia: draft.jumpVia === '' ? undefined : draft.jumpVia,
     });
   };

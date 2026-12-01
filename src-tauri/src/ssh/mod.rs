@@ -7,6 +7,7 @@ mod handler;
 mod message;
 pub mod session;
 pub mod sftp;
+mod socks;
 pub mod tunnels;
 
 #[cfg(test)]

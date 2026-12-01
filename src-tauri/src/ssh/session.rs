@@ -81,6 +81,7 @@ pub async fn ssh_connect(
         events: sink,
         pending_host_keys: state.pending_host_keys.clone(),
         known_hosts: default_known_hosts(),
+        remote_forwards: Default::default(),
     };
     let Established { handle, channel } = establish(
         context,

@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use super::auth::{self, secret_for, HopSecret};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
-use super::handler::{ClientHandler, EventSink, PendingHostKeys};
+use super::handler::{ClientHandler, EventSink, PendingHostKeys, RemoteForwards};
 use super::message::Message;
 use crate::connections::Connection;
 
@@ -24,6 +24,7 @@ pub struct ConnectContext {
     pub events: EventSink,
     pub pending_host_keys: PendingHostKeys,
     pub known_hosts: PathBuf,
+    pub remote_forwards: RemoteForwards,
 }
 
 pub struct TerminalSize {
@@ -161,6 +162,11 @@ pub async fn open_authenticated(
             known_hosts: context.known_hosts.clone(),
             events: context.events.clone(),
             pending_host_keys: context.pending_host_keys.clone(),
+            remote_forwards: if is_target {
+                context.remote_forwards.clone()
+            } else {
+                RemoteForwards::default()
+            },
             keep_alive,
         };
         let mut handle = tokio::time::timeout(
