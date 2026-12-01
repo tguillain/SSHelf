@@ -11,6 +11,7 @@ import {
   type SessionEvent,
 } from '../backend';
 import type { RouteResult } from '../connections/route';
+import { isDropped, RETRY_DELAYS_MS, retryDelay } from '../connections/retry';
 import { withSecret } from '../connections/secrets';
 import type { Connection } from '../connections/types';
 import { formatBackendMessage, type BackendMessage } from '../i18n/backendMessage';
@@ -23,6 +24,7 @@ const dim = paint('90');
 const blue = paint('34');
 const yellow = paint('33');
 const red = paint('31');
+const green = paint('32');
 
 const NEWLINE = '\r\n';
 
@@ -59,6 +61,10 @@ export const createSshSession = (
   let isAwaitingHostKey = false;
   let secrets: HopSecret[] = [];
   let pendingSecretFor: string | null = null;
+  let retryAttempt: number | null = null;
+  let retryTimer: number | null = null;
+  let wasDropped = false;
+  let hasConnectedBefore = false;
 
   const describe = (message: BackendMessage) => formatBackendMessage(callbacks.messages().backend, message);
 
@@ -68,6 +74,38 @@ export const createSshSession = (
     }
     phase = next;
     callbacks.onStatus(next);
+  };
+
+  const clearRetryTimer = () => {
+    if (retryTimer !== null) {
+      window.clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
+
+  const scheduleReconnect = (attempt: number, reason: BackendMessage) => {
+    const delay = retryDelay(attempt);
+    if (delay === null) {
+      retryAttempt = null;
+      wasDropped = true;
+      showClosed(`✗ ${describe(reason)}`, red);
+      return;
+    }
+    sessionId = null;
+    retryAttempt = attempt;
+    setPhase('closed');
+    const text = callbacks.messages().terminal;
+    terminal.write(
+      NEWLINE +
+        yellow(describe(reason)) +
+        NEWLINE +
+        dim(text.reconnectingIn(delay / 1000, attempt, RETRY_DELAYS_MS.length)) +
+        NEWLINE,
+    );
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+      void connect();
+    }, delay);
   };
 
   const showClosed = (message: string, colorize: (text: string) => string, hints: string[] = []) => {
@@ -86,6 +124,7 @@ export const createSshSession = (
   };
 
   const connect = async () => {
+    clearRetryTimer();
     const id = crypto.randomUUID();
     sessionId = id;
     setPhase('connecting');
@@ -114,7 +153,11 @@ export const createSshSession = (
           fingerprint: event.fingerprint,
         });
       } else {
-        showClosed(describe(event.reason), yellow);
+        if (phase === 'connected' && isDropped(event.reason)) {
+          scheduleReconnect(1, event.reason);
+        } else {
+          showClosed(describe(event.reason), yellow);
+        }
       }
     };
 
@@ -143,6 +186,12 @@ export const createSshSession = (
         return;
       }
       if (sessionId === id) {
+        if (hasConnectedBefore) {
+          terminal.write(green(`✓ ${callbacks.messages().terminal.reconnected}`) + NEWLINE);
+        }
+        hasConnectedBefore = true;
+        retryAttempt = null;
+        wasDropped = false;
         setPhase('connected');
         void sshResize(id, terminal.cols, terminal.rows);
       }
@@ -164,6 +213,11 @@ export const createSshSession = (
         });
         return;
       }
+      if (retryAttempt !== null && isDropped(error.message)) {
+        scheduleReconnect(retryAttempt + 1, error.message);
+        return;
+      }
+      retryAttempt = null;
       const hints = error.code === 'authFailed' ? authFailureHints(error.message, callbacks.messages().terminal.authHelp) : [];
       showClosed(`✗ ${describe(error.message)}`, red, hints);
     }
@@ -183,6 +237,17 @@ export const createSshSession = (
       void sshResize(sessionId, cols, rows);
     }
   });
+
+  const handleOnline = () => {
+    if (phase === 'closed' && (retryTimer !== null || wasDropped)) {
+      terminal.write(dim(callbacks.messages().terminal.networkBack) + NEWLINE);
+      if (retryAttempt === null) {
+        retryAttempt = 1;
+      }
+      void connect();
+    }
+  };
+  window.addEventListener('online', handleOnline);
 
   void connect();
 
@@ -214,6 +279,8 @@ export const createSshSession = (
       const wasAwaitingHostKey = isAwaitingHostKey;
       phase = 'disposed';
       sessionId = null;
+      clearRetryTimer();
+      window.removeEventListener('online', handleOnline);
       dataSubscription.dispose();
       resizeSubscription.dispose();
       if (id && wasAwaitingHostKey) {

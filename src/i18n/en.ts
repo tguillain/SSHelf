@@ -256,6 +256,10 @@ export const en: Messages = {
   terminal: {
     productionWarning: 'Production server — commands run live',
     retryHint: 'Press Enter to reconnect.',
+    reconnectingIn: (seconds, attempt, total) =>
+      `Reconnecting in ${seconds} s (attempt ${attempt} of ${total}). Press Enter to reconnect now.`,
+    reconnected: 'Reconnected. This is a new session: anything that was running in the previous one has stopped.',
+    networkBack: 'Network is back. Reconnecting…',
     cancelled: 'Connection cancelled',
     authHelp: {
       title: 'Common causes:',

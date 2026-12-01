@@ -249,6 +249,9 @@ export type Messages = {
     productionWarning: string;
     retryHint: string;
     cancelled: string;
+    reconnectingIn: (seconds: number, attempt: number, total: number) => string;
+    reconnected: string;
+    networkBack: string;
     authHelp: {
       title: string;
       username: (user: string) => string;

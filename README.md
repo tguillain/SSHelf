@@ -54,7 +54,8 @@ SSHelf puts all of that on a shelf.
 - **Several sessions on the same server**: <kbd>Ctrl</kbd>+click a server (or its **+** button) to open
   another tab on it, for example to keep a `tail -f` running while you work.
 - **Split view** to keep two servers side by side.
-- Connection dropped? Press <kbd>Enter</kbd> to **reconnect**.
+- Connection dropped (sleep, a Wi-Fi change)? The tab **reconnects by itself**, or press <kbd>Enter</kbd>
+  to reconnect right away.
 
 ### Files
 - A **Files** panel next to any terminal tab, on the same connection: no second login.
