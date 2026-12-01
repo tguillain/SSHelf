@@ -13,7 +13,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
-use super::auth::Secret;
+use super::auth::HopSecret;
 use super::connect::{default_known_hosts, open_authenticated, ConnectContext};
 use super::errors::ConnectError;
 use super::events::SessionEvent;
@@ -71,8 +71,10 @@ impl TunnelState {
 #[serde(rename_all = "camelCase")]
 pub struct TunnelStartRequest {
     pub connection: Connection,
-    pub secret: Option<String>,
-    pub remember_secret: bool,
+    #[serde(default)]
+    pub route: Vec<Connection>,
+    #[serde(default)]
+    pub secrets: Vec<HopSecret>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -192,11 +194,9 @@ pub async fn tunnel_start(
     };
     let handle = open_authenticated(
         context,
+        &request.route,
         &request.connection,
-        Secret {
-            value: request.secret.as_deref(),
-            remember: request.remember_secret,
-        },
+        &request.secrets,
     )
     .await?;
 

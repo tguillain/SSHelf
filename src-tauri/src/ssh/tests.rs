@@ -10,7 +10,7 @@ use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use super::auth::Secret;
+use super::auth::HopSecret;
 use super::connect::{establish, open_authenticated, ConnectContext, Established, TerminalSize};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
@@ -40,7 +40,7 @@ struct TestServer {
     authorized_keys: Arc<Vec<PublicKey>>,
     open_channels: Arc<Mutex<Vec<russh::Channel<Msg>>>>,
     sftp_root: Option<Arc<PathBuf>>,
-    sftp_channels: Arc<Mutex<Vec<ChannelId>>>,
+    raw_channels: Arc<Mutex<Vec<ChannelId>>>,
 }
 
 struct TestSftp {
@@ -331,7 +331,7 @@ impl server::Handler for TestServer {
         };
         match (name, opened, self.sftp_root.clone()) {
             ("sftp", Some(opened), Some(root)) => {
-                self.sftp_channels
+                self.raw_channels
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .push(channel);
@@ -369,7 +369,7 @@ impl server::Handler for TestServer {
         session: &mut Session,
     ) -> Result<(), Self::Error> {
         if self
-            .sftp_channels
+            .raw_channels
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(&channel)
@@ -396,6 +396,10 @@ impl server::Handler for TestServer {
         let Ok(mut target) = TcpStream::connect((host_to_connect, port)).await else {
             return Ok(());
         };
+        self.raw_channels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(channel.id());
         reply.accept().await;
         tokio::spawn(async move {
             let mut stream = channel.into_stream();
@@ -425,7 +429,7 @@ async fn start_server_with_sftp(host_key_name: &str, sftp_root: Option<PathBuf>)
         ]),
         open_channels: Arc::default(),
         sftp_root: sftp_root.map(Arc::new),
-        sftp_channels: Arc::default(),
+        raw_channels: Arc::default(),
     };
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
@@ -452,6 +456,15 @@ fn connection(port: u16, auth: AuthMethod, key_name: &str) -> Connection {
         auth,
         key_name: key_name.into(),
         tunnels: Vec::new(),
+        jump_via: None,
+    }
+}
+
+fn password_for(connection: &Connection, value: &str) -> HopSecret {
+    HopSecret {
+        connection_id: connection.id.clone(),
+        value: value.to_string(),
+        remember: false,
     }
 }
 
@@ -504,13 +517,15 @@ impl Client {
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
         };
+        let secrets: Vec<HopSecret> = secret
+            .map(|value| password_for(connection, value))
+            .into_iter()
+            .collect();
         establish(
             context,
+            &[],
             connection,
-            Secret {
-                value: secret,
-                remember: false,
-            },
+            &secrets,
             TerminalSize { cols: 80, rows: 24 },
         )
         .await
@@ -760,16 +775,10 @@ async fn authenticated_handle(port: u16) -> russh::client::Handle<super::handler
         pending_host_keys: pending,
         known_hosts: client.known_hosts.clone(),
     };
-    open_authenticated(
-        context,
-        &connection(port, AuthMethod::Password, ""),
-        Secret {
-            value: Some(PASSWORD),
-            remember: false,
-        },
-    )
-    .await
-    .expect("authentification par mot de passe")
+    let target = connection(port, AuthMethod::Password, "");
+    open_authenticated(context, &[], &target, &[password_for(&target, PASSWORD)])
+        .await
+        .expect("authentification par mot de passe")
 }
 
 #[tokio::test]
@@ -1334,4 +1343,166 @@ fn stale_edit_copies_are_cleaned_but_recent_ones_kept() {
     clean_stale_edits(dir.path());
     assert!(recent.exists());
     assert!(!stale.exists());
+}
+
+struct RouteClient {
+    known_hosts: PathBuf,
+    prompts: Arc<Mutex<Vec<(String, u16)>>>,
+    progress: Arc<Mutex<Vec<Message>>>,
+    _dir: TempDir,
+}
+
+impl RouteClient {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        Self {
+            known_hosts: dir.path().join("known_hosts"),
+            prompts: Arc::default(),
+            progress: Arc::default(),
+            _dir: dir,
+        }
+    }
+
+    async fn connect(
+        &self,
+        route: &[Connection],
+        target: &Connection,
+        secrets: &[HopSecret],
+    ) -> Result<Established, ConnectError> {
+        let pending: PendingHostKeys = Arc::default();
+        let answers = pending.clone();
+        let prompts = self.prompts.clone();
+        let progress = self.progress.clone();
+        let context = ConnectContext {
+            session_id: "route".into(),
+            events: Arc::new(move |event| match event {
+                SessionEvent::HostKeyPrompt { host, port, .. } => {
+                    prompts
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push((host, port));
+                    if let Some(sender) = answers
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .remove("route")
+                    {
+                        let _ = sender.send(true);
+                    }
+                }
+                SessionEvent::Progress { message } => progress
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(message),
+                SessionEvent::Closed { .. } => {}
+            }),
+            pending_host_keys: pending,
+            known_hosts: self.known_hosts.clone(),
+        };
+        establish(
+            context,
+            route,
+            target,
+            secrets,
+            TerminalSize { cols: 80, rows: 24 },
+        )
+        .await
+    }
+}
+
+fn named(id: &str, name: &str, port: u16) -> Connection {
+    Connection {
+        id: id.into(),
+        name: name.into(),
+        ..connection(port, AuthMethod::Password, "")
+    }
+}
+
+#[tokio::test]
+async fn connects_through_a_jump_host_asking_each_server_in_turn() {
+    let jump_port = start_server("host_a").await;
+    let target_port = start_server("host_b").await;
+    let bastion = named("bastion", "bastion", jump_port);
+    let target = named("web", "web-prod-02", target_port);
+    let client = RouteClient::new();
+
+    let first = client
+        .connect(std::slice::from_ref(&bastion), &target, &[])
+        .await;
+    let error = first.err().expect("mot de passe du rebond demandé");
+    assert_eq!(error.code, ErrorCode::PasswordRequired);
+    assert_eq!(error.connection_id.as_deref(), Some("bastion"));
+
+    let only_jump = [password_for(&bastion, PASSWORD)];
+    let second = client
+        .connect(std::slice::from_ref(&bastion), &target, &only_jump)
+        .await;
+    let error = second.err().expect("mot de passe de la cible demandé");
+    assert_eq!(error.code, ErrorCode::PasswordRequired);
+    assert_eq!(
+        error.connection_id.as_deref(),
+        Some("web"),
+        "la question nomme le bon serveur"
+    );
+
+    let both = [
+        password_for(&bastion, PASSWORD),
+        password_for(&target, PASSWORD),
+    ];
+    let Established { mut channel, .. } = client
+        .connect(std::slice::from_ref(&bastion), &target, &both)
+        .await
+        .expect("connexion à travers le rebond");
+    assert!(read_until(&mut channel, "bienvenue")
+        .await
+        .contains("bienvenue"));
+
+    let prompts = client
+        .prompts
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    assert_eq!(
+        prompts,
+        vec![
+            ("127.0.0.1".to_string(), jump_port),
+            ("127.0.0.1".to_string(), target_port)
+        ],
+        "une empreinte par serveur, la première fois seulement"
+    );
+    let progress = client
+        .progress
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    assert!(progress.contains(&Message::Through {
+        via: "bastion".into(),
+        host: "127.0.0.1".into(),
+        port: target_port,
+    }));
+}
+
+#[tokio::test]
+async fn reports_a_target_the_jump_host_cannot_reach() {
+    let jump_port = start_server("host_a").await;
+    let closed_port = {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+        listener.local_addr().expect("adresse").port()
+    };
+    let bastion = named("bastion", "bastion", jump_port);
+    let target = named("web", "web-prod-02", closed_port);
+    let client = RouteClient::new();
+
+    let result = client
+        .connect(
+            std::slice::from_ref(&bastion),
+            &target,
+            &[password_for(&bastion, PASSWORD)],
+        )
+        .await;
+    let error = result.err().expect("cible injoignable");
+    assert_eq!(error.code, ErrorCode::Network);
+    assert_eq!(error.connection_id.as_deref(), Some("web"));
+    assert!(
+        matches!(error.message, Message::JumpUnreachable { ref via, port, .. } if via == "bastion" && port == closed_port)
+    );
 }

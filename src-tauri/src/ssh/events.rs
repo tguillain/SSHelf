@@ -9,6 +9,8 @@ pub enum SessionEvent {
         message: Message,
     },
     HostKeyPrompt {
+        host: String,
+        port: u16,
         algorithm: String,
         fingerprint: String,
     },

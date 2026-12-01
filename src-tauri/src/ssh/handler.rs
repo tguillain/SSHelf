@@ -24,6 +24,11 @@ pub struct ClientHandler {
     pub known_hosts: PathBuf,
     pub events: EventSink,
     pub pending_host_keys: PendingHostKeys,
+    #[allow(
+        dead_code,
+        reason = "held only to keep the jump hosts' connections open"
+    )]
+    pub keep_alive: Vec<client::Handle<ClientHandler>>,
 }
 
 impl ClientHandler {
@@ -34,6 +39,8 @@ impl ClientHandler {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(self.session_id.clone(), sender);
         (self.events)(SessionEvent::HostKeyPrompt {
+            host: self.host.clone(),
+            port: self.port,
             algorithm,
             fingerprint,
         });
