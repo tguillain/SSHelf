@@ -32,3 +32,8 @@ export const formatModified = (seconds: number, locale: Locale) =>
   });
 
 export const baseName = (localPath: string) => localPath.split(/[\\/]/).filter(Boolean).pop() ?? localPath;
+
+export const joinLocalPath = (parent: string, name: string) => {
+  const separator = parent.includes('\\') && !parent.includes('/') ? '\\' : '/';
+  return parent.endsWith(separator) ? `${parent}${name}` : `${parent}${separator}${name}`;
+};

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -183,15 +184,43 @@ pub async fn remove_tree(sftp: &SftpSession, root: &str) -> Result<(), String> {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum TransferEvent {
-    Progress { transferred: u64, total: Option<u64> },
+    Progress {
+        transferred: u64,
+        total: Option<u64>,
+        files_done: u32,
+        files_total: u32,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum TransferFailure {
     Cancelled,
-    Folder,
     Failed { detail: String },
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FailedFile {
+    pub path: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferSummary {
+    pub destination: String,
+    pub files: u32,
+    pub skipped_links: u32,
+    pub failed: Vec<FailedFile>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    pub transferred: u64,
+    pub total: Option<u64>,
+    pub files_done: u32,
+    pub files_total: u32,
 }
 
 fn failed(error: impl Display) -> TransferFailure {
@@ -233,25 +262,19 @@ where
     Ok(transferred)
 }
 
-pub async fn upload(
+async fn upload_file(
     sftp: &SftpSession,
-    local_path: &str,
+    local_path: &Path,
     remote_path: &str,
     replace: bool,
     cancelled: &AtomicBool,
-    on_progress: impl FnMut(u64, Option<u64>),
+    on_bytes: impl FnMut(u64),
 ) -> Result<(), TransferFailure> {
-    let metadata = tokio::fs::metadata(local_path).await.map_err(failed)?;
-    if metadata.is_dir() {
-        return Err(TransferFailure::Folder);
-    }
-    let total = Some(metadata.len());
     let partial = format!("{remote_path}{PARTIAL_SUFFIX}");
-    let mut on_progress = on_progress;
     let result = async {
         let mut source = tokio::fs::File::open(local_path).await.map_err(failed)?;
         let mut target = sftp.create(partial.clone()).await.map_err(failed)?;
-        copy_with_progress(&mut source, &mut target, cancelled, |done| on_progress(done, total)).await?;
+        copy_with_progress(&mut source, &mut target, cancelled, on_bytes).await?;
         if replace && sftp.try_exists(remote_path.to_string()).await.unwrap_or(false) {
             sftp.remove_file(remote_path.to_string()).await.map_err(failed)?;
         }
@@ -264,24 +287,20 @@ pub async fn upload(
     result
 }
 
-pub async fn download(
+async fn download_file(
     sftp: &SftpSession,
     remote_path: &str,
-    local_path: &str,
+    local_path: &Path,
     cancelled: &AtomicBool,
-    on_progress: impl FnMut(u64, Option<u64>),
+    on_bytes: impl FnMut(u64),
 ) -> Result<(), TransferFailure> {
-    let metadata = sftp.metadata(remote_path.to_string()).await.map_err(failed)?;
-    if metadata.is_dir() {
-        return Err(TransferFailure::Folder);
-    }
-    let total = metadata.size;
-    let partial = format!("{local_path}{PARTIAL_SUFFIX}");
-    let mut on_progress = on_progress;
+    let mut partial = local_path.as_os_str().to_owned();
+    partial.push(PARTIAL_SUFFIX);
+    let partial = PathBuf::from(partial);
     let result = async {
         let mut source = sftp.open(remote_path.to_string()).await.map_err(failed)?;
         let mut target = tokio::fs::File::create(&partial).await.map_err(failed)?;
-        copy_with_progress(&mut source, &mut target, cancelled, |done| on_progress(done, total)).await?;
+        copy_with_progress(&mut source, &mut target, cancelled, on_bytes).await?;
         target.sync_all().await.map_err(failed)?;
         drop(target);
         tokio::fs::rename(&partial, local_path).await.map_err(failed)
@@ -293,9 +312,245 @@ pub async fn download(
     result
 }
 
-fn reporter(progress: Channel<TransferEvent>) -> impl FnMut(u64, Option<u64>) {
-    move |transferred, total| {
-        let _ = progress.send(TransferEvent::Progress { transferred, total });
+enum FileJob {
+    Upload { local: PathBuf, remote: String },
+    Download { remote: String, local: PathBuf },
+}
+
+impl FileJob {
+    fn label(&self) -> String {
+        match self {
+            Self::Upload { local, .. } => local.to_string_lossy().into_owned(),
+            Self::Download { remote, .. } => remote.clone(),
+        }
+    }
+}
+
+struct PlannedFile {
+    job: FileJob,
+    size: u64,
+}
+
+#[derive(Default)]
+struct TreePlan {
+    files: Vec<PlannedFile>,
+    skipped_links: u32,
+}
+
+async fn plan_local_tree(root: &Path, remote_root: &str) -> Result<(TreePlan, Vec<String>), TransferFailure> {
+    let mut plan = TreePlan::default();
+    let mut dirs = vec![remote_root.to_string()];
+    let mut pending = vec![(root.to_path_buf(), remote_root.to_string())];
+    while let Some((local_dir, remote_dir)) = pending.pop() {
+        let mut entries = tokio::fs::read_dir(&local_dir).await.map_err(failed)?;
+        while let Some(entry) = entries.next_entry().await.map_err(failed)? {
+            let kind = entry.file_type().await.map_err(failed)?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let remote = join(&remote_dir, &name);
+            if kind.is_symlink() {
+                plan.skipped_links += 1;
+            } else if kind.is_dir() {
+                dirs.push(remote.clone());
+                pending.push((entry.path(), remote));
+            } else if kind.is_file() {
+                let size = entry.metadata().await.map(|metadata| metadata.len()).unwrap_or(0);
+                plan.files.push(PlannedFile {
+                    job: FileJob::Upload {
+                        local: entry.path(),
+                        remote,
+                    },
+                    size,
+                });
+            }
+        }
+    }
+    Ok((plan, dirs))
+}
+
+async fn plan_remote_tree(
+    sftp: &SftpSession,
+    remote_root: &str,
+    local_root: &Path,
+) -> Result<(TreePlan, Vec<PathBuf>), TransferFailure> {
+    let mut plan = TreePlan::default();
+    let mut dirs = vec![local_root.to_path_buf()];
+    let mut pending = vec![(remote_root.to_string(), local_root.to_path_buf())];
+    while let Some((remote_dir, local_dir)) = pending.pop() {
+        for entry in sftp.read_dir(remote_dir.clone()).await.map_err(failed)? {
+            let name = entry.file_name().to_string();
+            let remote = join(&remote_dir, &name);
+            let local = local_dir.join(&name);
+            match entry.file_type() {
+                FileType::Symlink => plan.skipped_links += 1,
+                FileType::Dir => {
+                    dirs.push(local.clone());
+                    pending.push((remote, local));
+                }
+                FileType::File => plan.files.push(PlannedFile {
+                    size: entry.metadata().size.unwrap_or(0),
+                    job: FileJob::Download { remote, local },
+                }),
+                FileType::Other => {}
+            }
+        }
+    }
+    Ok((plan, dirs))
+}
+
+async fn ensure_remote_dir(sftp: &SftpSession, path: &str) -> Result<(), TransferFailure> {
+    match sftp.create_dir(path.to_string()).await {
+        Ok(()) => Ok(()),
+        Err(error) => match sftp.metadata(path.to_string()).await {
+            Ok(metadata) if metadata.is_dir() => Ok(()),
+            _ => Err(failed(error)),
+        },
+    }
+}
+
+pub fn unique_local_path(path: &Path) -> PathBuf {
+    if !path.exists() {
+        return path.to_path_buf();
+    }
+    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let parent = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    (1..)
+        .map(|index| parent.join(format!("{name} ({index})")))
+        .find(|candidate| !candidate.exists())
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+async fn run_plan(
+    sftp: &SftpSession,
+    plan: TreePlan,
+    destination: String,
+    replace: bool,
+    cancelled: &AtomicBool,
+    mut on_progress: impl FnMut(Progress),
+) -> Result<TransferSummary, TransferFailure> {
+    let files_total = u32::try_from(plan.files.len()).unwrap_or(u32::MAX);
+    let total: u64 = plan.files.iter().map(|file| file.size).sum();
+    let mut summary = TransferSummary {
+        destination,
+        skipped_links: plan.skipped_links,
+        ..TransferSummary::default()
+    };
+    let mut finished_bytes = 0u64;
+    on_progress(Progress {
+        transferred: 0,
+        total: Some(total),
+        files_done: 0,
+        files_total,
+    });
+    for (index, file) in plan.files.into_iter().enumerate() {
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(TransferFailure::Cancelled);
+        }
+        let label = file.job.label();
+        let files_done = u32::try_from(index).unwrap_or(u32::MAX);
+        let report = |bytes: u64| {
+            on_progress(Progress {
+                transferred: finished_bytes + bytes,
+                total: Some(total),
+                files_done,
+                files_total,
+            });
+        };
+        let result = match &file.job {
+            FileJob::Upload { local, remote } => upload_file(sftp, local, remote, replace, cancelled, report).await,
+            FileJob::Download { remote, local } => download_file(sftp, remote, local, cancelled, report).await,
+        };
+        match result {
+            Ok(()) => summary.files += 1,
+            Err(TransferFailure::Cancelled) => return Err(TransferFailure::Cancelled),
+            Err(TransferFailure::Failed { detail }) => summary.failed.push(FailedFile { path: label, detail }),
+        }
+        finished_bytes += file.size;
+    }
+    on_progress(Progress {
+        transferred: total,
+        total: Some(total),
+        files_done: files_total,
+        files_total,
+    });
+    Ok(summary)
+}
+
+pub async fn upload(
+    sftp: &SftpSession,
+    local_path: &str,
+    remote_path: &str,
+    replace: bool,
+    cancelled: &AtomicBool,
+    mut on_progress: impl FnMut(Progress),
+) -> Result<TransferSummary, TransferFailure> {
+    let local = PathBuf::from(local_path);
+    let metadata = tokio::fs::metadata(&local).await.map_err(failed)?;
+    if metadata.is_dir() {
+        let (plan, dirs) = plan_local_tree(&local, remote_path).await?;
+        for dir in &dirs {
+            ensure_remote_dir(sftp, dir).await?;
+        }
+        return run_plan(sftp, plan, remote_path.to_string(), replace, cancelled, on_progress).await;
+    }
+    let total = metadata.len();
+    upload_file(sftp, &local, remote_path, replace, cancelled, |transferred| {
+        on_progress(Progress {
+            transferred,
+            total: Some(total),
+            files_done: 0,
+            files_total: 1,
+        });
+    })
+    .await?;
+    Ok(TransferSummary {
+        destination: remote_path.to_string(),
+        files: 1,
+        ..TransferSummary::default()
+    })
+}
+
+pub async fn download(
+    sftp: &SftpSession,
+    remote_path: &str,
+    local_path: &str,
+    cancelled: &AtomicBool,
+    mut on_progress: impl FnMut(Progress),
+) -> Result<TransferSummary, TransferFailure> {
+    let metadata = sftp.metadata(remote_path.to_string()).await.map_err(failed)?;
+    if metadata.is_dir() {
+        let local = unique_local_path(Path::new(local_path));
+        let (plan, dirs) = plan_remote_tree(sftp, remote_path, &local).await?;
+        for dir in &dirs {
+            tokio::fs::create_dir_all(dir).await.map_err(failed)?;
+        }
+        let destination = local.to_string_lossy().into_owned();
+        return run_plan(sftp, plan, destination, false, cancelled, on_progress).await;
+    }
+    let total = metadata.size;
+    download_file(sftp, remote_path, Path::new(local_path), cancelled, |transferred| {
+        on_progress(Progress {
+            transferred,
+            total,
+            files_done: 0,
+            files_total: 1,
+        });
+    })
+    .await?;
+    Ok(TransferSummary {
+        destination: local_path.to_string(),
+        files: 1,
+        ..TransferSummary::default()
+    })
+}
+
+fn reporter(progress: Channel<TransferEvent>) -> impl FnMut(Progress) {
+    move |update| {
+        let _ = progress.send(TransferEvent::Progress {
+            transferred: update.transferred,
+            total: update.total,
+            files_done: update.files_done,
+            files_total: update.files_total,
+        });
     }
 }
 
@@ -310,7 +565,7 @@ pub async fn sftp_upload(
     remote_path: String,
     replace: bool,
     progress: Channel<TransferEvent>,
-) -> Result<(), TransferFailure> {
+) -> Result<TransferSummary, TransferFailure> {
     let sftp = session(&ssh, &state, &session_id).await.map_err(failed)?;
     let cancelled = state.begin_transfer(&transfer_id);
     let result = upload(&sftp, &local_path, &remote_path, replace, &cancelled, reporter(progress)).await;
@@ -327,7 +582,7 @@ pub async fn sftp_download(
     remote_path: String,
     local_path: String,
     progress: Channel<TransferEvent>,
-) -> Result<(), TransferFailure> {
+) -> Result<TransferSummary, TransferFailure> {
     let sftp = session(&ssh, &state, &session_id).await.map_err(failed)?;
     let cancelled = state.begin_transfer(&transfer_id);
     let result = download(&sftp, &remote_path, &local_path, &cancelled, reporter(progress)).await;
