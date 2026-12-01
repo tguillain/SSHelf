@@ -177,6 +177,8 @@ npm run tauri dev
 | `npm run tauri dev` | Runs the app with hot reload |
 | `npm run tauri build` | Builds the installers into `src-tauri/target/release/bundle/` |
 | `cargo test` (in `src-tauri/`) | Rust tests, including a real in-memory SSH server |
+| `npm test` | Interface tests (Vitest) |
+| `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` (in `src-tauri/`) | Rust lint and formatting checks, as run on every pull request |
 
 ### Under the hood
 
