@@ -8,6 +8,7 @@ mod ssh_config;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .manage(ssh::SshState::default())
@@ -37,7 +38,10 @@ pub fn run() {
             ssh::sftp::sftp_list,
             ssh::sftp::sftp_create_dir,
             ssh::sftp::sftp_rename,
-            ssh::sftp::sftp_delete
+            ssh::sftp::sftp_delete,
+            ssh::sftp::sftp_upload,
+            ssh::sftp::sftp_download,
+            ssh::sftp::sftp_cancel
         ])
         .run(tauri::generate_context!())
         .expect("failed to start SSHelf");

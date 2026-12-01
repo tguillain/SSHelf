@@ -16,7 +16,7 @@ use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::PendingHostKeys;
 use super::message::Message;
-use super::sftp::{join, list, open_sftp, remove_tree, EntryKind};
+use super::sftp::{download, join, list, open_sftp, remove_tree, upload, EntryKind, TransferFailure};
 use super::tunnels::{bind_all, supervise};
 use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
 
@@ -44,6 +44,8 @@ struct TestServer {
 struct TestSftp {
     root: Arc<PathBuf>,
     listings: HashMap<String, Vec<russh_sftp::protocol::File>>,
+    files: HashMap<String, std::fs::File>,
+    next_handle: u32,
 }
 
 fn sftp_ok(id: u32) -> russh_sftp::protocol::Status {
@@ -55,8 +57,12 @@ fn sftp_ok(id: u32) -> russh_sftp::protocol::Status {
     }
 }
 
-fn io_status(_: std::io::Error) -> russh_sftp::protocol::StatusCode {
-    russh_sftp::protocol::StatusCode::Failure
+fn io_status(error: std::io::Error) -> russh_sftp::protocol::StatusCode {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => russh_sftp::protocol::StatusCode::NoSuchFile,
+        std::io::ErrorKind::PermissionDenied => russh_sftp::protocol::StatusCode::PermissionDenied,
+        _ => russh_sftp::protocol::StatusCode::Failure,
+    }
 }
 
 impl TestSftp {
@@ -99,7 +105,68 @@ impl russh_sftp::server::Handler for TestSftp {
         }
     }
 
-    async fn close(&mut self, id: u32, _handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Status, Self::Error> {
+    async fn close(&mut self, id: u32, handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        self.files.remove(String::from_utf8_lossy(handle.as_bytes()).as_ref());
+        Ok(sftp_ok(id))
+    }
+
+    async fn open(
+        &mut self,
+        id: u32,
+        filename: String,
+        flags: russh_sftp::protocol::OpenFlags,
+        _attrs: russh_sftp::protocol::FileAttributes,
+    ) -> Result<russh_sftp::protocol::Handle, Self::Error> {
+        use russh_sftp::protocol::OpenFlags;
+        let file = std::fs::OpenOptions::new()
+            .read(flags.contains(OpenFlags::READ))
+            .write(flags.contains(OpenFlags::WRITE))
+            .create(flags.contains(OpenFlags::CREATE))
+            .truncate(flags.contains(OpenFlags::TRUNCATE))
+            .open(self.local(&filename))
+            .map_err(io_status)?;
+        self.next_handle += 1;
+        let key = format!("file:{}", self.next_handle);
+        self.files.insert(key.clone(), file);
+        Ok(russh_sftp::protocol::Handle { id, handle: key.into() })
+    }
+
+    async fn read(
+        &mut self,
+        id: u32,
+        handle: russh_sftp::protocol::SftpHandle,
+        offset: u64,
+        len: u32,
+    ) -> Result<russh_sftp::protocol::Data, Self::Error> {
+        use std::io::{Read, Seek, SeekFrom};
+        let file = self
+            .files
+            .get_mut(String::from_utf8_lossy(handle.as_bytes()).as_ref())
+            .ok_or(russh_sftp::protocol::StatusCode::Failure)?;
+        file.seek(SeekFrom::Start(offset)).map_err(io_status)?;
+        let mut data = vec![0; len as usize];
+        let read = file.read(&mut data).map_err(io_status)?;
+        if read == 0 {
+            return Err(russh_sftp::protocol::StatusCode::Eof);
+        }
+        data.truncate(read);
+        Ok(russh_sftp::protocol::Data { id, data })
+    }
+
+    async fn write(
+        &mut self,
+        id: u32,
+        handle: russh_sftp::protocol::SftpHandle,
+        offset: u64,
+        data: Vec<u8>,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        use std::io::{Seek, SeekFrom, Write};
+        let file = self
+            .files
+            .get_mut(String::from_utf8_lossy(handle.as_bytes()).as_ref())
+            .ok_or(russh_sftp::protocol::StatusCode::Failure)?;
+        file.seek(SeekFrom::Start(offset)).map_err(io_status)?;
+        file.write_all(&data).map_err(io_status)?;
         Ok(sftp_ok(id))
     }
 
@@ -164,7 +231,7 @@ impl server::Handler for TestServer {
             ("sftp", Some(opened), Some(root)) => {
                 self.sftp_channels.lock().unwrap_or_else(PoisonError::into_inner).push(channel);
                 session.channel_success(channel)?;
-                russh_sftp::server::run(opened.into_stream(), TestSftp { root, listings: HashMap::new() }).await;
+                russh_sftp::server::run(opened.into_stream(), TestSftp { root, listings: HashMap::new(), files: HashMap::new(), next_handle: 0 }).await;
             }
             _ => session.channel_failure(channel)?,
         }
@@ -612,4 +679,90 @@ async fn sftp_lists_creates_renames_and_deletes() {
     if cfg!(unix) {
         assert!(home.join("app-link").symlink_metadata().is_ok(), "un lien vers le dossier n’est pas suivi");
     }
+}
+
+fn sample_bytes(len: usize) -> Vec<u8> {
+    (0..len).map(|index| (index * 31 % 251) as u8).collect()
+}
+
+#[tokio::test]
+async fn sftp_upload_and_download_round_trip_with_progress() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home")).expect("dossier distant");
+    let local = dir.path().join("local");
+    std::fs::create_dir_all(&local).expect("dossier local");
+    let content = sample_bytes(1_300_000);
+    std::fs::write(local.join("backup.bin"), &content).expect("fichier local");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+    let cancelled = std::sync::atomic::AtomicBool::new(false);
+
+    let mut uploaded = Vec::new();
+    upload(
+        &sftp,
+        &local.join("backup.bin").to_string_lossy(),
+        "/home/backup.bin",
+        false,
+        &cancelled,
+        |done, total| uploaded.push((done, total)),
+    )
+    .await
+    .expect("envoi");
+    assert_eq!(std::fs::read(remote_root.join("home/backup.bin")).expect("fichier envoyé"), content);
+    assert!(!remote_root.join("home/backup.bin.sshelf-part").exists(), "le fichier partiel doit disparaître");
+    assert_eq!(uploaded.last(), Some(&(content.len() as u64, Some(content.len() as u64))));
+
+    let mut downloaded = Vec::new();
+    let destination = local.join("copy.bin");
+    download(
+        &sftp,
+        "/home/backup.bin",
+        &destination.to_string_lossy(),
+        &cancelled,
+        |done, total| downloaded.push((done, total)),
+    )
+    .await
+    .expect("téléchargement");
+    assert_eq!(std::fs::read(&destination).expect("fichier téléchargé"), content);
+    assert!(!local.join("copy.bin.sshelf-part").exists());
+    assert_eq!(downloaded.last(), Some(&(content.len() as u64, Some(content.len() as u64))));
+}
+
+#[tokio::test]
+async fn sftp_upload_replaces_cancels_and_refuses_folders() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let remote_root = dir.path().join("remote");
+    std::fs::create_dir_all(remote_root.join("home")).expect("dossier distant");
+    std::fs::write(remote_root.join("home/notes.txt"), b"ancien contenu").expect("fichier distant");
+    let local = dir.path().join("local");
+    std::fs::create_dir_all(local.join("a-folder")).expect("dossier local");
+    std::fs::write(local.join("notes.txt"), b"nouveau").expect("fichier local");
+
+    let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
+    let handle = authenticated_handle(ssh_port).await;
+    let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
+    let running = std::sync::atomic::AtomicBool::new(false);
+    let local_notes = local.join("notes.txt").to_string_lossy().into_owned();
+
+    upload(&sftp, &local_notes, "/home/notes.txt", true, &running, |_, _| {})
+        .await
+        .expect("remplacement");
+    assert_eq!(std::fs::read(remote_root.join("home/notes.txt")).expect("fichier remplacé"), b"nouveau");
+
+    let cancelled = std::sync::atomic::AtomicBool::new(true);
+    let result = upload(&sftp, &local_notes, "/home/cancelled.txt", false, &cancelled, |_, _| {}).await;
+    assert_eq!(result, Err(TransferFailure::Cancelled));
+    assert!(!remote_root.join("home/cancelled.txt").exists());
+    assert!(!remote_root.join("home/cancelled.txt.sshelf-part").exists(), "un envoi annulé ne laisse rien");
+
+    let result = download(&sftp, "/home/notes.txt", &local.join("cancelled.txt").to_string_lossy(), &cancelled, |_, _| {}).await;
+    assert_eq!(result, Err(TransferFailure::Cancelled));
+    assert!(!local.join("cancelled.txt").exists());
+    assert!(!local.join("cancelled.txt.sshelf-part").exists(), "un téléchargement annulé ne laisse rien");
+
+    let result = upload(&sftp, &local.join("a-folder").to_string_lossy(), "/home/a-folder", false, &running, |_, _| {}).await;
+    assert_eq!(result, Err(TransferFailure::Folder));
 }
