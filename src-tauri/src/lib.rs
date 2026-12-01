@@ -16,7 +16,8 @@ pub fn run() {
         .manage(ssh::SftpState::default())
         .setup(|app| {
             #[cfg(desktop)]
-            app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             #[cfg(target_os = "macos")]
             app_menu::install(app.handle(), "en")?;
             Ok(())

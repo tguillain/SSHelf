@@ -87,7 +87,9 @@ pub fn host_key_session_id(connection_id: &str) -> String {
     format!("tunnel:{connection_id}")
 }
 
-pub(super) async fn bind_all(tunnels: &[Tunnel]) -> (Vec<(TcpListener, Tunnel)>, Vec<ForwardStatus>) {
+pub(super) async fn bind_all(
+    tunnels: &[Tunnel],
+) -> (Vec<(TcpListener, Tunnel)>, Vec<ForwardStatus>) {
     let mut listeners = Vec::new();
     let mut statuses = Vec::new();
     for tunnel in tunnels {
@@ -110,7 +112,12 @@ pub(super) async fn bind_all(tunnels: &[Tunnel]) -> (Vec<(TcpListener, Tunnel)>,
     (listeners, statuses)
 }
 
-async fn forward(handle: Arc<Handle<ClientHandler>>, mut socket: TcpStream, origin: SocketAddr, tunnel: Tunnel) {
+async fn forward(
+    handle: Arc<Handle<ClientHandler>>,
+    mut socket: TcpStream,
+    origin: SocketAddr,
+    tunnel: Tunnel,
+) {
     let channel = handle
         .channel_open_direct_tcpip(
             tunnel.remote_host,
@@ -204,7 +211,8 @@ pub async fn tunnel_start(
     let handle = Arc::new(handle);
     tauri::async_runtime::spawn(async move {
         let reason = supervise(handle, listeners, stop_receiver).await;
-        app.state::<TunnelState>().forget(&connection_id, generation);
+        app.state::<TunnelState>()
+            .forget(&connection_id, generation);
         let _ = events.send(SessionEvent::Closed { reason });
     });
     Ok(statuses)
