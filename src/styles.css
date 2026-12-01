@@ -1160,10 +1160,140 @@ select:focus-visible {
 }
 
 .files__list {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 4px 0;
+}
+
+.files--drop {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.files__drop {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+.files__confirm--top {
+  margin-top: 8px;
+  border-color: var(--border-strong);
+  background: var(--raised);
+}
+
+.transfers {
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.transfers__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 2px 10px;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.transfers__clear {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.transfers__list {
+  margin: 0;
+  padding: 0 0 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.transfers__item {
+  padding: 4px 10px;
+}
+
+.transfers__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transfers__direction {
+  flex-shrink: 0;
+  color: var(--faint);
+}
+
+.transfers__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfers__cancel {
+  width: 22px;
+  height: 22px;
+}
+
+.transfers__bar {
+  height: 4px;
+  margin: 4px 0 2px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.transfers__fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+
+.transfers__status {
+  display: flex;
+  gap: 8px;
+  padding-left: 19px;
+  color: var(--faint);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.transfers__item--done .transfers__status {
+  color: var(--green);
+}
+
+.transfers__status--problem {
+  color: var(--red);
+}
+
+.transfers__reveal {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.transfers__reveal:hover {
+  text-decoration: underline;
 }
 
 .files__hint {

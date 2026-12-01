@@ -114,6 +114,20 @@ export type Messages = {
     failed: (detail: string) => string;
     link: string;
     listLabel: (path: string) => string;
+    upload: string;
+    download: string;
+    dropHere: (path: string) => string;
+    transfers: string;
+    clearFinished: string;
+    cancelTransfer: (name: string) => string;
+    showInFolder: string;
+    transferDone: string;
+    transferCancelled: string;
+    transferFailed: (detail: string) => string;
+    folderNotYet: (name: string) => string;
+    conflict: (name: string) => string;
+    replace: string;
+    skip: string;
   };
   tunnels: {
     count: (count: number) => string;

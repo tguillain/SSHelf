@@ -30,3 +30,5 @@ export const formatModified = (seconds: number, locale: Locale) =>
     month: 'short',
     year: 'numeric',
   });
+
+export const baseName = (localPath: string) => localPath.split(/[\\/]/).filter(Boolean).pop() ?? localPath;

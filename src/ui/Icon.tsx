@@ -25,9 +25,16 @@ export type IconName =
   | 'up'
   | 'refresh'
   | 'eye'
-  | 'folderPlus';
+  | 'folderPlus'
+  | 'upload';
 
 const PATHS: Record<IconName, ReactNode> = {
+  upload: (
+    <>
+      <path d="M12 15V4M7 9l5-5 5 5" />
+      <path d="M5 20h14" />
+    </>
+  ),
   folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   file: (
     <>
