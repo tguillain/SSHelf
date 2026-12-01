@@ -160,6 +160,32 @@ export type Messages = {
     bigFile: (name: string, size: string) => string;
     openAnyway: string;
   };
+  palette: {
+    label: string;
+    placeholder: string;
+    groups: Record<'recent' | 'servers' | 'tabs' | 'actions', string>;
+    connect: string;
+    newTab: (name: string) => string;
+    startTunnels: (name: string) => string;
+    stopTunnels: (name: string) => string;
+    tunnelKeywords: string;
+    editServer: (name: string) => string;
+    duplicateServer: (name: string) => string;
+    closeTab: (label: string) => string;
+    showFiles: string;
+    hideFiles: string;
+    filesKeywords: string;
+    split: string;
+    unsplit: string;
+    theme: (name: string) => string;
+    languageKeywords: string;
+    noMatch: (query: string) => string;
+    hintChoose: string;
+    hintRun: string;
+    hintNewTab: (shortcut: string) => string;
+    hintClose: string;
+    open: (shortcut: string) => string;
+  };
   tunnels: {
     count: (count: number) => string;
     listTitle: string;

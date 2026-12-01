@@ -1,10 +1,16 @@
-export type TerminalShortcut = 'zoomIn' | 'zoomOut' | 'zoomReset' | 'settings' | 'search' | 'copy' | 'paste';
+import { isMac } from '../ui/platform';
 
-export const matchShortcut = (event: KeyboardEvent): TerminalShortcut | null => {
+export type TerminalShortcut = 'zoomIn' | 'zoomOut' | 'zoomReset' | 'settings' | 'palette' | 'search' | 'copy' | 'paste';
+
+export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortcut | null => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) {
     return null;
   }
   const key = event.key.toLowerCase();
+  if (key === 'k') {
+    const isPalette = mac ? event.metaKey && !event.shiftKey : event.ctrlKey && event.shiftKey;
+    return isPalette ? 'palette' : null;
+  }
   if (key === '+' || key === '=') {
     return 'zoomIn';
   }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { matchShortcut } from './shortcuts';
 
-const press = (key: string, modifiers: Partial<KeyboardEvent> = {}) =>
-  matchShortcut({ key, code: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers } as KeyboardEvent);
+const event = (key: string, modifiers: Partial<KeyboardEvent> = {}) =>
+  ({ key, code: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers }) as KeyboardEvent;
+
+const press = (key: string, modifiers: Partial<KeyboardEvent> = {}) => matchShortcut(event(key, modifiers));
 
 describe('keyboard shortcuts', () => {
   it('works with Cmd on macOS and Ctrl elsewhere', () => {
@@ -22,5 +24,15 @@ describe('keyboard shortcuts', () => {
   it('ignores keys without a modifier, or with Alt', () => {
     expect(press(',')).toBeNull();
     expect(press(',', { metaKey: true, altKey: true })).toBeNull();
+  });
+
+  it('opens the palette with Cmd+K on a Mac, from anywhere', () => {
+    expect(matchShortcut(event('k', { metaKey: true }), true)).toBe('palette');
+    expect(matchShortcut(event('k', { ctrlKey: true }), true)).toBeNull();
+  });
+
+  it('leaves Ctrl+K to the shell on Windows and Linux, and uses Ctrl+Shift+K instead', () => {
+    expect(matchShortcut(event('k', { ctrlKey: true }), false)).toBeNull();
+    expect(matchShortcut(event('K', { ctrlKey: true, shiftKey: true }), false)).toBe('palette');
   });
 });
