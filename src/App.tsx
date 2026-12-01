@@ -43,6 +43,7 @@ export const App = () => {
   const tunnels = useTunnels();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [filesOpenIds, setFilesOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [privateKeys, setPrivateKeys] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -132,6 +133,17 @@ export const App = () => {
   const handleDuplicate = (connection: Connection) =>
     setDialog({ mode: 'create', initial: { ...connection, name: messages.connectionRow.copyName(connection.name) } });
 
+  const setFilesOpen = (sessionId: string, isOpen: boolean) =>
+    setFilesOpenIds((current) => {
+      const next = new Set(current);
+      if (isOpen) {
+        next.add(sessionId);
+      } else {
+        next.delete(sessionId);
+      }
+      return next;
+    });
+
   const handleToggleTunnels = (connection: Connection) => {
     const run = tunnels.runs[connection.id];
     if (run && run.status !== 'failed') {
@@ -187,6 +199,10 @@ export const App = () => {
             onClose={sessions.close}
             onNew={openCreateDialog}
             onToggleSplit={sessions.toggleSplit}
+            isFilesOpen={sessions.activeId !== null && filesOpenIds.has(sessions.activeId)}
+            onToggleFiles={() =>
+              sessions.activeId && setFilesOpen(sessions.activeId, !filesOpenIds.has(sessions.activeId))
+            }
           />
           {sessions.sessions.length > 0 ? (
             <div className="workspace__panes">
@@ -205,6 +221,8 @@ export const App = () => {
                     isVisible={sessions.visibleIds.includes(session.id)}
                     isFocused={session.id === sessions.activeId}
                     showHeader={sessions.isSplit}
+                    showFiles={filesOpenIds.has(session.id)}
+                    onCloseFiles={() => setFilesOpen(session.id, false)}
                     onFocus={() => sessions.focus(session.id)}
                   />
                 );

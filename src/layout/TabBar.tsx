@@ -14,6 +14,8 @@ type TabBarProps = {
   onClose: (sessionId: string) => void;
   onNew: () => void;
   onToggleSplit: () => void;
+  isFilesOpen: boolean;
+  onToggleFiles: () => void;
 };
 
 export const TabBar = ({
@@ -25,6 +27,8 @@ export const TabBar = ({
   onClose,
   onNew,
   onToggleSplit,
+  isFilesOpen,
+  onToggleFiles,
 }: TabBarProps) => {
   const { messages } = useI18n();
 
@@ -68,6 +72,16 @@ export const TabBar = ({
       <Icon name="plus" size={15} strokeWidth={2.4} />
     </button>
     <div className="tabbar__spacer" />
+    <button
+      type="button"
+      className={`button button--outline tabbar__split${isFilesOpen ? ' button--selected' : ''}`}
+      aria-pressed={isFilesOpen}
+      disabled={activeId === null}
+      onClick={onToggleFiles}
+    >
+      <Icon name="folder" size={15} />
+      {messages.tabs.files}
+    </button>
     <button
       type="button"
       className={`button button--outline tabbar__split${isSplitRequested ? ' button--selected' : ''}`}

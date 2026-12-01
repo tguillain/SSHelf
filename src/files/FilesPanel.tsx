@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { sftpCreateDir, sftpDelete, sftpHome, sftpList, sftpRename, type RemoteEntry } from '../backend';
+import { useI18n } from '../i18n/useI18n';
+import { Icon } from '../ui/Icon';
+import { formatModified, formatSize, isValidName, joinPath, parentPath } from './paths';
+
+type FilesPanelProps = {
+  sessionId: string | null;
+  onClose: () => void;
+};
+
+type Editing =
+  | { kind: 'newFolder'; name: string }
+  | { kind: 'rename'; entry: RemoteEntry; name: string }
+  | { kind: 'delete'; entry: RemoteEntry };
+
+const errorText = (error: unknown) => (typeof error === 'string' ? error : String(error));
+
+export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
+  const { locale, messages } = useI18n();
+  const text = messages.files;
+  const [path, setPath] = useState<string | null>(null);
+  const [entries, setEntries] = useState<RemoteEntry[]>([]);
+  const [isLoading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [isBusy, setBusy] = useState(false);
+
+  const load = useCallback(
+    async (target: string) => {
+      if (!sessionId) {
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const listed = await sftpList(sessionId, target);
+        setPath(target);
+        setEntries(listed);
+        setSelected(null);
+        setEditing(null);
+      } catch (raw) {
+        setError(text.failed(errorText(raw)));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [sessionId, text],
+  );
+
+  useEffect(() => {
+    if (!sessionId) {
+      setPath(null);
+      setEntries([]);
+      return;
+    }
+    let isCurrent = true;
+    sftpHome(sessionId)
+      .then((home) => {
+        if (isCurrent) {
+          void load(home);
+        }
+      })
+      .catch((raw: unknown) => {
+        if (isCurrent) {
+          setError(text.failed(errorText(raw)));
+        }
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [sessionId, load, text]);
+
+  const run = async (action: () => Promise<void>) => {
+    if (!path) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await load(path);
+    } catch (raw) {
+      setError(text.failed(errorText(raw)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSubmitEdit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!editing || !sessionId || !path || editing.kind === 'delete') {
+      return;
+    }
+    const name = editing.name.trim();
+    if (!isValidName(name)) {
+      setError(text.invalidName);
+      return;
+    }
+    if (editing.kind === 'newFolder') {
+      void run(() => sftpCreateDir(sessionId, joinPath(path, name)));
+    } else if (name !== editing.entry.name) {
+      void run(() => sftpRename(sessionId, editing.entry.path, joinPath(path, name)));
+    } else {
+      setEditing(null);
+    }
+  };
+
+  const handleEditKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setEditing(null);
+    }
+  };
+
+  const open = (entry: RemoteEntry) => {
+    if (entry.kind === 'dir') {
+      void load(entry.path);
+    }
+  };
+
+  const visible = showHidden ? entries : entries.filter((entry) => !entry.name.startsWith('.'));
+  const isReady = sessionId !== null && path !== null;
+
+  return (
+    <aside className="files" aria-label={text.title}>
+      <div className="files__toolbar">
+        <button
+          type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.parent}
+          title={text.parent}
+          disabled={!isReady || path === '/'}
+          onClick={() => path && void load(parentPath(path))}
+        >
+          <Icon name="up" size={14} />
+        </button>
+        <span className="files__path mono" title={path ?? undefined}>
+          {path ?? ''}
+        </span>
+        <button
+          type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.refresh}
+          title={text.refresh}
+          disabled={!isReady || isLoading}
+          onClick={() => path && void load(path)}
+        >
+          <Icon name="refresh" size={14} className={isLoading ? 'spin' : undefined} />
+        </button>
+        <button
+          type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.newFolder}
+          title={text.newFolder}
+          disabled={!isReady}
+          onClick={() => setEditing({ kind: 'newFolder', name: '' })}
+        >
+          <Icon name="folderPlus" size={14} />
+        </button>
+        <button
+          type="button"
+          className={`button button--ghost button--icon files__tool${showHidden ? ' files__tool--on' : ''}`}
+          aria-label={showHidden ? text.hideHidden : text.showHidden}
+          aria-pressed={showHidden}
+          title={showHidden ? text.hideHidden : text.showHidden}
+          onClick={() => setShowHidden((shown) => !shown)}
+        >
+          <Icon name="eye" size={14} />
+        </button>
+        <button
+          type="button"
+          className="button button--ghost button--icon files__tool"
+          aria-label={text.close}
+          title={text.close}
+          onClick={onClose}
+        >
+          <Icon name="close" size={13} strokeWidth={2.2} />
+        </button>
+      </div>
+
+      {error && (
+        <p className="files__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {editing?.kind === 'newFolder' && (
+        <form className="files__edit" onSubmit={handleSubmitEdit} onKeyDown={handleEditKey}>
+          <input
+            className="input mono"
+            autoFocus
+            aria-label={text.newFolderPlaceholder}
+            placeholder={text.newFolderPlaceholder}
+            value={editing.name}
+            onChange={(event) => setEditing({ kind: 'newFolder', name: event.target.value })}
+          />
+          <button type="submit" className="button button--primary" disabled={isBusy}>
+            {text.create}
+          </button>
+          <button type="button" className="button button--ghost" onClick={() => setEditing(null)}>
+            {text.cancel}
+          </button>
+        </form>
+      )}
+
+      <div className="files__list" role="listbox" aria-label={path ? text.listLabel(path) : text.title}>
+        {!sessionId && <p className="files__hint">{text.notConnected}</p>}
+        {sessionId && !path && !error && <p className="files__hint">{text.loading}</p>}
+        {isReady && visible.length === 0 && !isLoading && <p className="files__hint">{text.empty}</p>}
+        {visible.map((entry) => {
+          const isSelected = entry.path === selected;
+          const isRenaming = editing?.kind === 'rename' && editing.entry.path === entry.path;
+          return (
+            <div key={entry.path} className="files__item">
+              {isRenaming ? (
+                <form className="files__edit files__edit--inline" onSubmit={handleSubmitEdit} onKeyDown={handleEditKey}>
+                  <input
+                    className="input mono"
+                    autoFocus
+                    aria-label={text.renameLabel(entry.name)}
+                    value={editing.name}
+                    onChange={(event) => setEditing({ kind: 'rename', entry, name: event.target.value })}
+                    onFocus={(event) => event.target.select()}
+                  />
+                  <button type="submit" className="button button--primary" disabled={isBusy}>
+                    {text.save}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`files__row${isSelected ? ' files__row--selected' : ''}`}
+                  onClick={() => setSelected(entry.path)}
+                  onDoubleClick={() => open(entry)}
+                  onKeyDown={(event) => event.key === 'Enter' && open(entry)}
+                >
+                  <Icon
+                    name={entry.kind === 'dir' ? 'folder' : 'file'}
+                    size={15}
+                    className={entry.kind === 'dir' ? 'files__icon files__icon--dir' : 'files__icon'}
+                  />
+                  <span className="files__name">
+                    {entry.name}
+                    {entry.isLink && <span className="files__link"> → {text.link}</span>}
+                  </span>
+                  <span className="files__meta">
+                    {entry.kind === 'file' && entry.size !== null ? formatSize(entry.size) : ''}
+                  </span>
+                  <span className="files__meta files__date">
+                    {entry.modified ? formatModified(entry.modified, locale) : ''}
+                  </span>
+                </button>
+              )}
+              {isSelected && !isRenaming && editing?.kind !== 'delete' && (
+                <div className="files__actions">
+                  <button
+                    type="button"
+                    className="button button--outline"
+                    onClick={() => setEditing({ kind: 'rename', entry, name: entry.name })}
+                  >
+                    {text.rename}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--outline files__danger"
+                    onClick={() => setEditing({ kind: 'delete', entry })}
+                  >
+                    {text.delete}
+                  </button>
+                </div>
+              )}
+              {editing?.kind === 'delete' && editing.entry.path === entry.path && (
+                <div className="files__confirm" role="alertdialog" aria-label={text.delete}>
+                  <p>
+                    {entry.kind === 'dir' ? text.confirmDeleteFolder(entry.name) : text.confirmDeleteFile(entry.name)}
+                  </p>
+                  <div className="files__actions">
+                    <button
+                      type="button"
+                      className="button button--outline files__danger"
+                      disabled={isBusy}
+                      onClick={() =>
+                        sessionId && void run(() => sftpDelete(sessionId, entry.path, entry.kind === 'dir' && !entry.isLink))
+                      }
+                    >
+                      {text.confirmDelete}
+                    </button>
+                    <button type="button" className="button button--ghost" autoFocus onClick={() => setEditing(null)}>
+                      {text.cancel}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </aside>
+  );
+};

@@ -12,6 +12,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(ssh::SshState::default())
         .manage(ssh::TunnelState::default())
+        .manage(ssh::SftpState::default())
         .setup(|app| {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -31,7 +32,12 @@ pub fn run() {
             ssh::session::ssh_close,
             ssh::session::ssh_answer_host_key,
             ssh::tunnels::tunnel_start,
-            ssh::tunnels::tunnel_stop
+            ssh::tunnels::tunnel_stop,
+            ssh::sftp::sftp_home,
+            ssh::sftp::sftp_list,
+            ssh::sftp::sftp_create_dir,
+            ssh::sftp::sftp_rename,
+            ssh::sftp::sftp_delete
         ])
         .run(tauri::generate_context!())
         .expect("failed to start SSHelf");

@@ -23,6 +23,7 @@ export type Messages = {
     close: (name: string) => string;
     newConnection: string;
     split: string;
+    files: string;
   };
   empty: {
     noOpenSession: string;
@@ -87,6 +88,32 @@ export type Messages = {
     newSessionTitle: (modifier: string) => string;
     tunnels: (name: string) => string;
     tunnelStates: Record<'off' | 'connecting' | 'on' | 'failed', string>;
+  };
+  files: {
+    title: string;
+    close: string;
+    parent: string;
+    refresh: string;
+    newFolder: string;
+    showHidden: string;
+    hideHidden: string;
+    notConnected: string;
+    loading: string;
+    empty: string;
+    newFolderPlaceholder: string;
+    create: string;
+    cancel: string;
+    rename: string;
+    renameLabel: (name: string) => string;
+    save: string;
+    delete: string;
+    confirmDeleteFile: (name: string) => string;
+    confirmDeleteFolder: (name: string) => string;
+    confirmDelete: string;
+    invalidName: string;
+    failed: (detail: string) => string;
+    link: string;
+    listLabel: (path: string) => string;
   };
   tunnels: {
     count: (count: number) => string;

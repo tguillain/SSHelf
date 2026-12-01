@@ -40,6 +40,7 @@ export type SshSession = {
   submitSecret: (secret: string, remember: boolean) => void;
   cancelPrompt: () => void;
   dispose: () => void;
+  currentSessionId: () => string | null;
 };
 
 type Phase = 'connecting' | 'connected' | 'closed' | 'disposed';
@@ -180,6 +181,7 @@ export const createSshSession = (
       callbacks.onPrompt(null);
       showClosed(callbacks.messages().terminal.cancelled, yellow);
     },
+    currentSessionId: () => (phase === 'connected' ? sessionId : null),
     dispose: () => {
       const id = sessionId;
       const wasAwaitingHostKey = isAwaitingHostKey;
