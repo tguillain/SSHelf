@@ -23,6 +23,9 @@ import { SecretPrompt } from './terminal/SecretPrompt';
 import { TunnelsBadge } from './tunnels/TunnelsBadge';
 import { useTunnels } from './tunnels/useTunnels';
 import { useUpdater } from './updates/useUpdater';
+import { buildCommands } from './palette/commands';
+import { CommandPalette } from './palette/CommandPalette';
+import { useSettings } from './settings/useSettings';
 
 const RECENT_COUNT = 3;
 
@@ -37,12 +40,14 @@ export const App = () => {
   const { connections, storageError, addConnection, updateConnection, removeConnection, mergeConnections } =
     useConnections();
   const sessions = useSessions();
-  const { locale, messages } = useI18n();
+  const { locale, messages, setLocale } = useI18n();
+  const { settings, updateSettings } = useSettings();
   const { fontSize, zoomIn, zoomOut, resetZoom } = useFontSize();
   const updater = useUpdater();
   const tunnels = useTunnels();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isPaletteOpen, setPaletteOpen] = useState(false);
   const [filesOpenIds, setFilesOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [privateKeys, setPrivateKeys] = useState<string[]>([]);
@@ -75,12 +80,24 @@ export const App = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !isInsideTerminal(event.target)) {
+      const shortcut = matchShortcut(event);
+      if (shortcut === 'palette') {
+        event.preventDefault();
+        setPaletteOpen((isOpen) => !isOpen);
+        return;
+      }
+      if (
+        !isMac &&
+        event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'k' &&
+        !isInsideTerminal(event.target)
+      ) {
         event.preventDefault();
         searchRef.current?.focus();
         return;
       }
-      const shortcut = matchShortcut(event);
       if (shortcut === 'settings') {
         event.preventDefault();
         setSettingsOpen((isOpen) => !isOpen);
@@ -153,6 +170,38 @@ export const App = () => {
     void tunnels.start(connection);
   };
 
+  const activeSessionId = sessions.activeId;
+  const paletteCommands = isPaletteOpen
+    ? buildCommands({
+        connections,
+        sessions: sessions.sessions,
+        connectionsById,
+        activeSessionId,
+        isFilesOpen: activeSessionId !== null && filesOpenIds.has(activeSessionId),
+        isSplit: sessions.isSplitRequested,
+        theme: settings.theme,
+        locale,
+        tunnelStatusOf: (connectionId) => tunnels.runs[connectionId]?.status ?? null,
+        messages,
+        actions: {
+          openServer: sessions.open,
+          openServerInNewTab: sessions.openNew,
+          toggleTunnels: handleToggleTunnels,
+          editServer: handleEdit,
+          duplicateServer: handleDuplicate,
+          focusTab: sessions.focus,
+          closeTab: sessions.close,
+          toggleFiles: () => activeSessionId && setFilesOpen(activeSessionId, !filesOpenIds.has(activeSessionId)),
+          toggleSplit: sessions.toggleSplit,
+          newConnection: openCreateDialog,
+          importConfig: () => void handleImport(),
+          openSettings: () => setSettingsOpen(true),
+          setTheme: (theme) => updateSettings({ theme }),
+          switchLanguage: () => setLocale(locale === 'fr' ? 'en' : 'fr'),
+        },
+      })
+    : [];
+
   const promptedTunnel = Object.entries(tunnels.runs).find(([, run]) => run.prompt !== null);
   const promptedConnection = promptedTunnel ? connectionsById.get(promptedTunnel[0]) ?? null : null;
   const tunnelPrompt = promptedTunnel?.[1].prompt ?? null;
@@ -188,6 +237,7 @@ export const App = () => {
           onToggleTunnels={handleToggleTunnels}
           onNew={openCreateDialog}
           onImport={handleImport}
+          onOpenPalette={() => setPaletteOpen(true)}
         />
         <main className="workspace">
           <TabBar
@@ -284,6 +334,7 @@ export const App = () => {
           )}
         </div>
       )}
+      {isPaletteOpen && <CommandPalette commands={paletteCommands} onClose={() => setPaletteOpen(false)} />}
       {isSettingsOpen && (
         <SettingsDialog
           fontSize={fontSize}

@@ -39,7 +39,9 @@ SSHelf puts all of that on a shelf.
 
 ### Your connections, one click away
 - Saved connections **grouped by environment**: production, staging, personal.
-- **Instant search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>) to find one server among dozens.
+- **Command palette** (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> elsewhere):
+  type a few letters to connect to a server, switch tabs, start tunnels, open the Files panel or
+  the settings, without touching the mouse.
 - **Import from `~/.ssh/config`**: bring your existing hosts in with one click.
 - **Edit or duplicate** a saved connection: perfect for `web-01`, `web-02`, `web-03`…
 - **Username check**: a warning if a username has capital letters, since Linux usernames are
@@ -113,7 +115,8 @@ On macOS, use <kbd>⌘</kbd> wherever this table says <kbd>Ctrl</kbd>: the app s
 
 | Shortcut | Action |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search servers |
+| <kbd>⌘</kbd>+<kbd>K</kbd> (macOS) / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Command palette |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> outside the terminal (Windows, Linux) | Search servers |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open the settings |
 | <kbd>Ctrl</kbd>+click on a server | Open another session on it |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Search the terminal scrollback |
@@ -150,7 +153,7 @@ Download the installer for your system from the
 SSHelf is just getting started. Here's what's next:
 
 - [x] English interface
-- [ ] Full command palette (<kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd> to open, connect, switch tabs)
+- [x] Command palette (connect, switch tabs, tunnels, files, settings)
 - [x] **File browser** (SFTP): browse, manage, upload and download files and folders
 - [x] Local **tunnels** (port forwarding)
 - [ ] Remote and SOCKS tunnels, and automatic reconnection

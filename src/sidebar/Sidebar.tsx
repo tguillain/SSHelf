@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import type { TunnelStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
-import { searchShortcut } from '../ui/platform';
+import { paletteShortcut } from '../ui/platform';
 import { ConnectionRow } from './ConnectionRow';
 
 type SidebarProps = {
@@ -23,6 +23,7 @@ type SidebarProps = {
   onToggleTunnels: (connection: Connection) => void;
   onNew: () => void;
   onImport: () => void;
+  onOpenPalette: () => void;
 };
 
 const matches = (connection: Connection, query: string) =>
@@ -43,6 +44,7 @@ export const Sidebar = ({
   onToggleTunnels,
   onNew,
   onImport,
+  onOpenPalette,
 }: SidebarProps) => {
   const { messages } = useI18n();
   const [query, setQuery] = useState('');
@@ -73,7 +75,15 @@ export const Sidebar = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <kbd className="search__shortcut">{searchShortcut}</kbd>
+          <button
+            type="button"
+            className="search__shortcut"
+            title={messages.palette.open(paletteShortcut)}
+            aria-label={messages.palette.open(paletteShortcut)}
+            onClick={onOpenPalette}
+          >
+            {paletteShortcut}
+          </button>
         </div>
         <button type="button" className="button button--primary button--block" onClick={onNew}>
           <Icon name="plus" size={15} strokeWidth={2.4} />
