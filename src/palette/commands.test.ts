@@ -43,6 +43,8 @@ const context = (overrides: Partial<PaletteContext> = {}): PaletteContext => {
     theme: 'system',
     locale: 'en',
     tunnelStatusOf: () => null,
+    snippets: [],
+    canSendSnippets: true,
     messages: en,
     actions,
     ...overrides,
@@ -98,5 +100,35 @@ describe('palette commands', () => {
 
   it('says nothing matches with no results', () => {
     expect(titles(rankCommands(buildCommands(context()), 'zzzz', []))).toEqual([]);
+  });
+
+  describe('snippets', () => {
+    const logs = { id: 'n1', name: 'Follow nginx logs', command: 'tail -f /var/log/nginx/error.log' };
+    const script = { id: 'n2', name: 'Deploy', command: 'cd /srv/app\ngit pull' };
+
+    it('lists snippets after tabs, pasting on Enter and running on the alternate key', () => {
+      const actions = context().actions;
+      const commands = buildCommands(context({ snippets: [logs, script], actions }));
+      const sections = rankCommands(commands, '', []);
+      expect(sections.map((section) => section.key)).toEqual(['tabs', 'snippets', 'servers', 'actions']);
+      const deploy = commands.find((command) => command.id === 'snippet:n2');
+      expect(deploy?.subtitle).toBe('cd /srv/app');
+      deploy?.run();
+      deploy?.runAlternate?.();
+      expect(actions.sendSnippet).toHaveBeenNthCalledWith(1, script, false);
+      expect(actions.sendSnippet).toHaveBeenNthCalledWith(2, script, true);
+    });
+
+    it('finds a snippet by its command', () => {
+      const sections = rankCommands(buildCommands(context({ snippets: [logs, script] })), 'nginx', []);
+      expect(sections[0].key).toBe('snippets');
+      expect(sections[0].items[0].command.title).toBe('Follow nginx logs');
+    });
+
+    it('hides snippets when no terminal is connected, but keeps the New snippet action', () => {
+      const commands = buildCommands(context({ snippets: [logs], canSendSnippets: false }));
+      expect(commands.some((command) => command.group === 'snippets')).toBe(false);
+      expect(commands.some((command) => command.id === 'action:new-snippet')).toBe(true);
+    });
   });
 });

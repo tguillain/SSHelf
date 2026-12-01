@@ -27,6 +27,8 @@ import { useUpdater } from './updates/useUpdater';
 import { buildCommands } from './palette/commands';
 import { CommandPalette } from './palette/CommandPalette';
 import { useSettings } from './settings/useSettings';
+import type { SnippetRequest } from './snippets/types';
+import { useSnippets } from './snippets/useSnippets';
 
 const RECENT_COUNT = 3;
 
@@ -47,7 +49,11 @@ export const App = () => {
   const updater = useUpdater();
   const tunnels = useTunnels((connection) => resolveRoute(connection, connectionsById));
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState<'closed' | 'open' | 'newSnippet'>('closed');
+  const isSettingsOpen = settingsView !== 'closed';
+  const setSettingsOpen = (isOpen: boolean) => setSettingsView(isOpen ? 'open' : 'closed');
+  const [snippetRequest, setSnippetRequest] = useState<SnippetRequest | null>(null);
+  const snippets = useSnippets();
   const [isPaletteOpen, setPaletteOpen] = useState(false);
   const [filesOpenIds, setFilesOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -101,7 +107,7 @@ export const App = () => {
       }
       if (shortcut === 'settings') {
         event.preventDefault();
-        setSettingsOpen((isOpen) => !isOpen);
+        setSettingsView((view) => (view === 'closed' ? 'open' : 'closed'));
         return;
       }
       if (shortcut === 'zoomIn' || shortcut === 'zoomOut' || shortcut === 'zoomReset') {
@@ -183,6 +189,8 @@ export const App = () => {
         theme: settings.theme,
         locale,
         tunnelStatusOf: (connectionId) => tunnels.runs[connectionId]?.status ?? null,
+        snippets: snippets.snippets,
+        canSendSnippets: sessions.activeSession?.status === 'connected',
         messages,
         actions: {
           openServer: sessions.open,
@@ -199,6 +207,17 @@ export const App = () => {
           openSettings: () => setSettingsOpen(true),
           setTheme: (theme) => updateSettings({ theme }),
           switchLanguage: () => setLocale(locale === 'fr' ? 'en' : 'fr'),
+          sendSnippet: (snippet, run) =>
+            activeSessionId &&
+            setSnippetRequest((current) => ({
+              sessionId: activeSessionId,
+              command: snippet.command,
+              run,
+              nonce: (current?.nonce ?? 0) + 1,
+            })),
+          newSnippet: () => {
+            setSettingsView('newSnippet');
+          },
         },
       })
     : [];
@@ -276,6 +295,7 @@ export const App = () => {
                     showFiles={filesOpenIds.has(session.id)}
                     onCloseFiles={() => setFilesOpen(session.id, false)}
                     onFocus={() => sessions.focus(session.id)}
+                    snippetRequest={snippetRequest?.sessionId === session.id ? snippetRequest : null}
                   />
                 );
               })}
@@ -339,13 +359,27 @@ export const App = () => {
           )}
         </div>
       )}
-      {isPaletteOpen && <CommandPalette commands={paletteCommands} onClose={() => setPaletteOpen(false)} />}
+      {isPaletteOpen && (
+        <CommandPalette
+          commands={paletteCommands}
+          groupLabels={
+            activeConnection && activeSession
+              ? { snippets: messages.palette.snippetsFor(sessionLabel(activeConnection, activeSession)) }
+              : undefined
+          }
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
       {isSettingsOpen && (
         <SettingsDialog
           fontSize={fontSize}
           onZoomIn={zoomIn}
           onZoomOut={zoomOut}
           onResetZoom={resetZoom}
+          snippets={snippets.snippets}
+          startWithNewSnippet={settingsView === 'newSnippet'}
+          onSaveSnippet={snippets.save}
+          onRemoveSnippet={snippets.remove}
           onClose={() => setSettingsOpen(false)}
         />
       )}

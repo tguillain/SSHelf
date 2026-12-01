@@ -2079,3 +2079,59 @@ select:focus-visible {
   color: var(--accent);
   font-size: 11px;
 }
+
+.snippets {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snippets__row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 28px 28px;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.snippets__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snippets__preview {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snippets__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.snippets__command {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.snippets__actions,
+.snippets__footer {
+  display: flex;
+  gap: 8px;
+}
+
+.snippets__actions {
+  justify-content: flex-end;
+}

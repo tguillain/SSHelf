@@ -27,7 +27,8 @@ export type IconName =
   | 'eye'
   | 'folderPlus'
   | 'upload'
-  | 'folderUp';
+  | 'folderUp'
+  | 'snippet';
 
 const PATHS: Record<IconName, ReactNode> = {
   folderUp: (
@@ -69,6 +70,7 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   check: <path d="M5 12l5 5 9-10" />,
+  snippet: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />,
   tunnel: (
     <>
       <path d="M4 8h14l-3-3" />

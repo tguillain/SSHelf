@@ -66,6 +66,19 @@ export type Messages = {
     editorApp: string;
     editorPlaceholder: string;
     editorHelp: string;
+    snippets: {
+      title: string;
+      help: (runShortcut: string) => string;
+      name: string;
+      namePlaceholder: string;
+      command: string;
+      commandHelp: (saveShortcut: string) => string;
+      add: string;
+      edit: (name: string) => string;
+      remove: (name: string) => string;
+      cancel: string;
+      save: string;
+    };
   };
   sidebar: {
     searchLabel: string;
@@ -165,7 +178,13 @@ export type Messages = {
   palette: {
     label: string;
     placeholder: string;
-    groups: Record<'recent' | 'servers' | 'tabs' | 'actions', string>;
+    groups: Record<'recent' | 'servers' | 'tabs' | 'snippets' | 'actions', string>;
+    snippetsFor: (target: string) => string;
+    pasteSnippet: string;
+    newSnippet: string;
+    snippetKeywords: string;
+    hintPaste: string;
+    hintPasteAndRun: string;
     connect: string;
     newTab: (name: string) => string;
     startTunnels: (name: string) => string;
@@ -184,7 +203,7 @@ export type Messages = {
     noMatch: (query: string) => string;
     hintChoose: string;
     hintRun: string;
-    hintNewTab: (shortcut: string) => string;
+    hintNewTab: string;
     hintClose: string;
     open: (shortcut: string) => string;
   };

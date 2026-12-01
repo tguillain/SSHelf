@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
 import { modifierKey } from '../ui/platform';
-import { rankCommands, type Command, type RankedCommand } from './commands';
+import { rankCommands, type Command, type CommandGroup, type RankedCommand } from './commands';
 import { readRecents, rememberRecent } from './recents';
 
 type CommandPaletteProps = {
   commands: Command[];
+  groupLabels?: Partial<Record<CommandGroup, string>>;
   onClose: () => void;
 };
 
@@ -26,7 +27,7 @@ const highlight = (title: string, indices: number[]): ReactNode => {
   );
 };
 
-export const CommandPalette = ({ commands, onClose }: CommandPaletteProps) => {
+export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPaletteProps) => {
   const { messages } = useI18n();
   const text = messages.palette;
   const [query, setQuery] = useState('');
@@ -71,6 +72,11 @@ export const CommandPalette = ({ commands, onClose }: CommandPaletteProps) => {
     }
   };
 
+  const labelOf = (key: CommandGroup | 'recent') => (key === 'recent' ? undefined : groupLabels?.[key]) ?? text.groups[key];
+  const alternateHint = active?.command.runAlternate
+    ? active.command.alternateHint ?? text.hintNewTab
+    : null;
+
   let position = -1;
 
   return (
@@ -95,8 +101,8 @@ export const CommandPalette = ({ commands, onClose }: CommandPaletteProps) => {
         <div className="palette__results" id="palette-results" role="listbox" aria-label={text.label} ref={listRef}>
           {flat.length === 0 && <p className="palette__empty">{text.noMatch(query.trim())}</p>}
           {sections.map((section) => (
-            <div key={section.key} role="group" aria-label={text.groups[section.key]}>
-              <div className="palette__group">{text.groups[section.key]}</div>
+            <div key={section.key} role="group" aria-label={labelOf(section.key)}>
+              <div className="palette__group">{labelOf(section.key)}</div>
               {section.items.map((item) => {
                 position += 1;
                 const index = position;
@@ -125,8 +131,8 @@ export const CommandPalette = ({ commands, onClose }: CommandPaletteProps) => {
         </div>
         <div className="palette__footer" aria-hidden="true">
           <span>↑↓ {text.hintChoose}</span>
-          <span>↵ {text.hintRun}</span>
-          <span>{text.hintNewTab(`${modifierKey}↵`)}</span>
+          <span>↵ {active?.command.enterHint ?? text.hintRun}</span>
+          {alternateHint && <span>{`${modifierKey}↵ ${alternateHint}`}</span>}
           <span>esc {text.hintClose}</span>
         </div>
       </div>

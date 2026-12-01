@@ -3,6 +3,8 @@ import { useI18n } from '../i18n/useI18n';
 import type { Locale } from '../i18n/types';
 import type { ThemePreference } from '../settings/types';
 import { useSettings } from '../settings/useSettings';
+import { SnippetsSection } from '../snippets/SnippetsSection';
+import type { Snippet } from '../snippets/types';
 import { Icon } from '../ui/Icon';
 import { shortcutLabel } from '../ui/platform';
 
@@ -11,6 +13,10 @@ type SettingsDialogProps = {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  snippets: Snippet[];
+  startWithNewSnippet: boolean;
+  onSaveSnippet: (snippet: Snippet) => void;
+  onRemoveSnippet: (snippetId: string) => void;
   onClose: () => void;
 };
 
@@ -21,7 +27,17 @@ const LANGUAGES: { locale: Locale; name: string }[] = [
   { locale: 'fr', name: 'Français' },
 ];
 
-export const SettingsDialog = ({ fontSize, onZoomIn, onZoomOut, onResetZoom, onClose }: SettingsDialogProps) => {
+export const SettingsDialog = ({
+  fontSize,
+  onZoomIn,
+  onZoomOut,
+  onResetZoom,
+  snippets,
+  startWithNewSnippet,
+  onSaveSnippet,
+  onRemoveSnippet,
+  onClose,
+}: SettingsDialogProps) => {
   const { locale, messages, setLocale } = useI18n();
   const { settings, updateSettings } = useSettings();
   const text = messages.settings;
@@ -49,7 +65,7 @@ export const SettingsDialog = ({ fontSize, onZoomIn, onZoomOut, onResetZoom, onC
             type="button"
             className="button button--ghost button--icon"
             aria-label={text.close}
-            autoFocus
+            autoFocus={!startWithNewSnippet}
             onClick={onClose}
           >
             <Icon name="close" size={14} strokeWidth={2.4} />
@@ -188,6 +204,13 @@ export const SettingsDialog = ({ fontSize, onZoomIn, onZoomOut, onResetZoom, onC
               </span>
             </label>
           </section>
+
+          <SnippetsSection
+            snippets={snippets}
+            startWithNew={startWithNewSnippet}
+            onSave={onSaveSnippet}
+            onRemove={onRemoveSnippet}
+          />
         </div>
       </div>
     </div>
