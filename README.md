@@ -55,10 +55,13 @@ SSHelf puts all of that on a shelf.
 ### Files
 - A **Files** panel next to any terminal tab, on the same connection: no second login.
 - Browse folders, show hidden files, create folders, rename and delete.
+- **Edit** a remote file in your usual editor: every save goes straight back to the server, and if
+  the file changed on the server meanwhile, SSHelf asks before overwriting it.
 - **Upload** files and whole folders with a button or by **dragging them from Finder or Explorer**;
   **download** them anywhere you choose. Progress, file counts and cancel for every transfer.
 - Safe by design: a file only gets its real name once it has fully arrived, uploading into an
-  existing folder asks before merging, and symbolic links are never followed.
+  existing folder asks before merging, replaced files keep their permissions, and symbolic links are
+  never followed.
 
 ### Tunnels
 - Reach a database or a web admin running on a server **from `localhost` on your computer**,
