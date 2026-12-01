@@ -142,6 +142,8 @@ Host pi
         let hosts = parse_ssh_config(raw);
         let aliases: Vec<&str> = hosts.iter().map(|host| host.alias.as_str()).collect();
         assert_eq!(aliases, ["a", "b"]);
-        assert!(hosts.iter().all(|host| host.user.as_deref() == Some("admin")));
+        assert!(hosts
+            .iter()
+            .all(|host| host.user.as_deref() == Some("admin")));
     }
 }

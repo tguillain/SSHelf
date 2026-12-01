@@ -16,7 +16,9 @@ use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::PendingHostKeys;
 use super::message::Message;
-use super::sftp::{download, join, list, open_sftp, remove_tree, upload, EntryKind, Progress, TransferFailure};
+use super::sftp::{
+    download, join, list, open_sftp, remove_tree, upload, EntryKind, Progress, TransferFailure,
+};
 use super::tunnels::{bind_all, supervise};
 use crate::connections::{AuthMethod, Connection, Environment, Tunnel};
 
@@ -78,12 +80,27 @@ impl russh_sftp::server::Handler for TestSftp {
         russh_sftp::protocol::StatusCode::OpUnsupported
     }
 
-    async fn realpath(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Name, Self::Error> {
-        let path = if path == "." { "/home".to_string() } else { path };
-        Ok(russh_sftp::protocol::Name { id, files: vec![russh_sftp::protocol::File::dummy(path)] })
+    async fn realpath(
+        &mut self,
+        id: u32,
+        path: String,
+    ) -> Result<russh_sftp::protocol::Name, Self::Error> {
+        let path = if path == "." {
+            "/home".to_string()
+        } else {
+            path
+        };
+        Ok(russh_sftp::protocol::Name {
+            id,
+            files: vec![russh_sftp::protocol::File::dummy(path)],
+        })
     }
 
-    async fn opendir(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Handle, Self::Error> {
+    async fn opendir(
+        &mut self,
+        id: u32,
+        path: String,
+    ) -> Result<russh_sftp::protocol::Handle, Self::Error> {
         let mut files = Vec::new();
         for entry in std::fs::read_dir(self.local(&path)).map_err(io_status)? {
             let entry = entry.map_err(io_status)?;
@@ -94,10 +111,17 @@ impl russh_sftp::server::Handler for TestSftp {
             ));
         }
         self.listings.insert(path.clone(), files);
-        Ok(russh_sftp::protocol::Handle { id, handle: path.into() })
+        Ok(russh_sftp::protocol::Handle {
+            id,
+            handle: path.into(),
+        })
     }
 
-    async fn readdir(&mut self, id: u32, handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Name, Self::Error> {
+    async fn readdir(
+        &mut self,
+        id: u32,
+        handle: russh_sftp::protocol::SftpHandle,
+    ) -> Result<russh_sftp::protocol::Name, Self::Error> {
         let key = String::from_utf8_lossy(handle.as_bytes()).into_owned();
         match self.listings.remove(&key) {
             Some(files) => Ok(russh_sftp::protocol::Name { id, files }),
@@ -105,8 +129,13 @@ impl russh_sftp::server::Handler for TestSftp {
         }
     }
 
-    async fn close(&mut self, id: u32, handle: russh_sftp::protocol::SftpHandle) -> Result<russh_sftp::protocol::Status, Self::Error> {
-        self.files.remove(String::from_utf8_lossy(handle.as_bytes()).as_ref());
+    async fn close(
+        &mut self,
+        id: u32,
+        handle: russh_sftp::protocol::SftpHandle,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
+        self.files
+            .remove(String::from_utf8_lossy(handle.as_bytes()).as_ref());
         Ok(sftp_ok(id))
     }
 
@@ -128,7 +157,10 @@ impl russh_sftp::server::Handler for TestSftp {
         self.next_handle += 1;
         let key = format!("file:{}", self.next_handle);
         self.files.insert(key.clone(), file);
-        Ok(russh_sftp::protocol::Handle { id, handle: key.into() })
+        Ok(russh_sftp::protocol::Handle {
+            id,
+            handle: key.into(),
+        })
     }
 
     async fn read(
@@ -170,27 +202,52 @@ impl russh_sftp::server::Handler for TestSftp {
         Ok(sftp_ok(id))
     }
 
-    async fn stat(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Attrs, Self::Error> {
+    async fn stat(
+        &mut self,
+        id: u32,
+        path: String,
+    ) -> Result<russh_sftp::protocol::Attrs, Self::Error> {
         let metadata = std::fs::metadata(self.local(&path)).map_err(io_status)?;
-        Ok(russh_sftp::protocol::Attrs { id, attrs: (&metadata).into() })
+        Ok(russh_sftp::protocol::Attrs {
+            id,
+            attrs: (&metadata).into(),
+        })
     }
 
-    async fn mkdir(&mut self, id: u32, path: String, _attrs: russh_sftp::protocol::FileAttributes) -> Result<russh_sftp::protocol::Status, Self::Error> {
+    async fn mkdir(
+        &mut self,
+        id: u32,
+        path: String,
+        _attrs: russh_sftp::protocol::FileAttributes,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
         std::fs::create_dir(self.local(&path)).map_err(io_status)?;
         Ok(sftp_ok(id))
     }
 
-    async fn rename(&mut self, id: u32, from: String, to: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+    async fn rename(
+        &mut self,
+        id: u32,
+        from: String,
+        to: String,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
         std::fs::rename(self.local(&from), self.local(&to)).map_err(io_status)?;
         Ok(sftp_ok(id))
     }
 
-    async fn remove(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+    async fn remove(
+        &mut self,
+        id: u32,
+        path: String,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
         std::fs::remove_file(self.local(&path)).map_err(io_status)?;
         Ok(sftp_ok(id))
     }
 
-    async fn rmdir(&mut self, id: u32, path: String) -> Result<russh_sftp::protocol::Status, Self::Error> {
+    async fn rmdir(
+        &mut self,
+        id: u32,
+        path: String,
+    ) -> Result<russh_sftp::protocol::Status, Self::Error> {
         std::fs::remove_dir(self.local(&path)).map_err(io_status)?;
         Ok(sftp_ok(id))
     }
@@ -200,15 +257,27 @@ impl server::Handler for TestServer {
     type Error = russh::Error;
 
     async fn auth_password(&mut self, _user: &str, password: &str) -> Result<Auth, Self::Error> {
-        Ok(if password == PASSWORD { Auth::Accept } else { Auth::reject() })
+        Ok(if password == PASSWORD {
+            Auth::Accept
+        } else {
+            Auth::reject()
+        })
     }
 
-    async fn auth_publickey(&mut self, _user: &str, key: VerifiedPublicKey<'_>) -> Result<Auth, Self::Error> {
+    async fn auth_publickey(
+        &mut self,
+        _user: &str,
+        key: VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
         let authorized = self
             .authorized_keys
             .iter()
             .any(|candidate| candidate.key_data() == key.public_key.key_data());
-        Ok(if authorized { Auth::Accept } else { Auth::reject() })
+        Ok(if authorized {
+            Auth::Accept
+        } else {
+            Auth::reject()
+        })
     }
 
     async fn channel_open_session(
@@ -217,35 +286,74 @@ impl server::Handler for TestServer {
         reply: ChannelOpenHandle,
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
-        self.open_channels.lock().unwrap_or_else(PoisonError::into_inner).push(channel);
+        self.open_channels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(channel);
         reply.accept().await;
         Ok(())
     }
 
-    async fn subsystem_request(&mut self, channel: ChannelId, name: &str, session: &mut Session) -> Result<(), Self::Error> {
+    async fn subsystem_request(
+        &mut self,
+        channel: ChannelId,
+        name: &str,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
         let opened = {
-            let mut open = self.open_channels.lock().unwrap_or_else(PoisonError::into_inner);
-            open.iter().position(|candidate| candidate.id() == channel).map(|index| open.remove(index))
+            let mut open = self
+                .open_channels
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            open.iter()
+                .position(|candidate| candidate.id() == channel)
+                .map(|index| open.remove(index))
         };
         match (name, opened, self.sftp_root.clone()) {
             ("sftp", Some(opened), Some(root)) => {
-                self.sftp_channels.lock().unwrap_or_else(PoisonError::into_inner).push(channel);
+                self.sftp_channels
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(channel);
                 session.channel_success(channel)?;
-                russh_sftp::server::run(opened.into_stream(), TestSftp { root, listings: HashMap::new(), files: HashMap::new(), next_handle: 0 }).await;
+                russh_sftp::server::run(
+                    opened.into_stream(),
+                    TestSftp {
+                        root,
+                        listings: HashMap::new(),
+                        files: HashMap::new(),
+                        next_handle: 0,
+                    },
+                )
+                .await;
             }
             _ => session.channel_failure(channel)?,
         }
         Ok(())
     }
 
-    async fn shell_request(&mut self, channel: ChannelId, session: &mut Session) -> Result<(), Self::Error> {
+    async fn shell_request(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
         session.channel_success(channel)?;
         session.data(channel, b"bienvenue\r\n".to_vec())?;
         Ok(())
     }
 
-    async fn data(&mut self, channel: ChannelId, data: &[u8], session: &mut Session) -> Result<(), Self::Error> {
-        if self.sftp_channels.lock().unwrap_or_else(PoisonError::into_inner).contains(&channel) {
+    async fn data(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if self
+            .sftp_channels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&channel)
+        {
             return Ok(());
         }
         session.data(channel, data.to_vec())?;
@@ -360,11 +468,18 @@ impl Client {
             session_id: "session".into(),
             events: Arc::new(move |event| {
                 if matches!(event, SessionEvent::HostKeyPrompt { .. }) {
-                    if let Some(sender) = answers.lock().unwrap_or_else(PoisonError::into_inner).remove("session") {
+                    if let Some(sender) = answers
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .remove("session")
+                    {
                         let _ = sender.send(trust_unknown_host);
                     }
                 }
-                recorded.lock().unwrap_or_else(PoisonError::into_inner).push(event);
+                recorded
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(event);
             }),
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
@@ -420,13 +535,24 @@ async fn password_login_opens_an_interactive_shell() {
     let client = Client::new();
 
     let Established { mut channel, .. } = client
-        .connect(&connection(port, AuthMethod::Password, ""), Some(PASSWORD), true)
+        .connect(
+            &connection(port, AuthMethod::Password, ""),
+            Some(PASSWORD),
+            true,
+        )
         .await
         .expect("connexion par mot de passe");
 
-    assert!(read_until(&mut channel, "bienvenue").await.contains("bienvenue"));
-    channel.data(&b"ping-sshelf"[..]).await.expect("envoi de données");
-    assert!(read_until(&mut channel, "ping-sshelf").await.contains("ping-sshelf"));
+    assert!(read_until(&mut channel, "bienvenue")
+        .await
+        .contains("bienvenue"));
+    channel
+        .data(&b"ping-sshelf"[..])
+        .await
+        .expect("envoi de données");
+    assert!(read_until(&mut channel, "ping-sshelf")
+        .await
+        .contains("ping-sshelf"));
     assert_eq!(client.host_key_prompts(), 1);
 }
 
@@ -436,11 +562,18 @@ async fn accepted_host_key_is_remembered() {
     let client = Client::new();
     let target = connection(port, AuthMethod::Password, "");
 
-    client.connect(&target, Some(PASSWORD), true).await.expect("première connexion");
-    let recorded = known_hosts::known_host_keys_path("127.0.0.1", port, &client.known_hosts).expect("known_hosts lisible");
+    client
+        .connect(&target, Some(PASSWORD), true)
+        .await
+        .expect("première connexion");
+    let recorded = known_hosts::known_host_keys_path("127.0.0.1", port, &client.known_hosts)
+        .expect("known_hosts lisible");
     assert_eq!(recorded.len(), 1);
 
-    client.connect(&target, Some(PASSWORD), false).await.expect("deuxième connexion sans question");
+    client
+        .connect(&target, Some(PASSWORD), false)
+        .await
+        .expect("deuxième connexion sans question");
     assert_eq!(client.host_key_prompts(), 1);
 }
 
@@ -449,7 +582,13 @@ async fn refused_host_key_aborts_the_connection() {
     let port = start_server("host_a").await;
     let client = Client::new();
 
-    let result = client.connect(&connection(port, AuthMethod::Password, ""), Some(PASSWORD), false).await;
+    let result = client
+        .connect(
+            &connection(port, AuthMethod::Password, ""),
+            Some(PASSWORD),
+            false,
+        )
+        .await;
 
     assert_eq!(code_of(result), ErrorCode::HostKeyRejected);
     assert!(!client.known_hosts.exists());
@@ -460,9 +599,16 @@ async fn changed_host_key_is_blocked_without_asking() {
     let port = start_server("host_b").await;
     let client = Client::new();
     let previous_key = load_public_key(fixture("host_a.pub")).expect("ancienne clé");
-    known_hosts::learn_known_hosts_path("127.0.0.1", port, &previous_key, &client.known_hosts).expect("écriture known_hosts");
+    known_hosts::learn_known_hosts_path("127.0.0.1", port, &previous_key, &client.known_hosts)
+        .expect("écriture known_hosts");
 
-    let result = client.connect(&connection(port, AuthMethod::Password, ""), Some(PASSWORD), true).await;
+    let result = client
+        .connect(
+            &connection(port, AuthMethod::Password, ""),
+            Some(PASSWORD),
+            true,
+        )
+        .await;
 
     assert_eq!(code_of(result), ErrorCode::HostKeyChanged);
     assert_eq!(client.host_key_prompts(), 0);
@@ -473,7 +619,13 @@ async fn wrong_password_asks_again() {
     let port = start_server("host_a").await;
     let client = Client::new();
 
-    let result = client.connect(&connection(port, AuthMethod::Password, ""), Some("mauvais"), true).await;
+    let result = client
+        .connect(
+            &connection(port, AuthMethod::Password, ""),
+            Some("mauvais"),
+            true,
+        )
+        .await;
 
     assert_eq!(code_of(result), ErrorCode::PasswordRequired);
 }
@@ -484,11 +636,17 @@ async fn private_key_login_succeeds() {
     let client = Client::new();
 
     let Established { mut channel, .. } = client
-        .connect(&connection(port, AuthMethod::Key, &key_path("client_plain")), None, true)
+        .connect(
+            &connection(port, AuthMethod::Key, &key_path("client_plain")),
+            None,
+            true,
+        )
         .await
         .expect("connexion par clé");
 
-    assert!(read_until(&mut channel, "bienvenue").await.contains("bienvenue"));
+    assert!(read_until(&mut channel, "bienvenue")
+        .await
+        .contains("bienvenue"));
 }
 
 #[tokio::test]
@@ -497,8 +655,14 @@ async fn encrypted_key_needs_the_right_passphrase() {
     let client = Client::new();
     let target = connection(port, AuthMethod::Key, &key_path("client_encrypted"));
 
-    assert_eq!(code_of(client.connect(&target, Some("mauvaise"), true).await), ErrorCode::PassphraseRequired);
-    client.connect(&target, Some(PASSPHRASE), true).await.expect("connexion avec la phrase de passe");
+    assert_eq!(
+        code_of(client.connect(&target, Some("mauvaise"), true).await),
+        ErrorCode::PassphraseRequired
+    );
+    client
+        .connect(&target, Some(PASSPHRASE), true)
+        .await
+        .expect("connexion avec la phrase de passe");
 }
 
 #[tokio::test]
@@ -507,7 +671,9 @@ async fn missing_key_file_is_reported() {
     let client = Client::new();
     let missing = fixture("absente").to_string_lossy().into_owned();
 
-    let result = client.connect(&connection(port, AuthMethod::Key, &missing), None, true).await;
+    let result = client
+        .connect(&connection(port, AuthMethod::Key, &missing), None, true)
+        .await;
 
     assert_eq!(code_of(result), ErrorCode::Key);
 }
@@ -520,7 +686,13 @@ async fn unreachable_host_fails_fast() {
     };
     let client = Client::new();
 
-    let result = client.connect(&connection(port, AuthMethod::Password, ""), Some(PASSWORD), true).await;
+    let result = client
+        .connect(
+            &connection(port, AuthMethod::Password, ""),
+            Some(PASSWORD),
+            true,
+        )
+        .await;
 
     assert_eq!(code_of(result), ErrorCode::Network);
 }
@@ -556,7 +728,11 @@ async fn authenticated_handle(port: u16) -> russh::client::Handle<super::handler
         session_id: "tunnel:test".into(),
         events: Arc::new(move |event| {
             if matches!(event, SessionEvent::HostKeyPrompt { .. }) {
-                if let Some(sender) = answers.lock().unwrap_or_else(PoisonError::into_inner).remove("tunnel:test") {
+                if let Some(sender) = answers
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove("tunnel:test")
+                {
                     let _ = sender.send(true);
                 }
             }
@@ -591,8 +767,13 @@ async fn local_tunnel_carries_data_both_ways_and_stops_on_request() {
     let supervisor = tokio::spawn(supervise(handle, listeners, stopped));
 
     for message in [&b"ping"[..], &b"second connection"[..]] {
-        let mut client = TcpStream::connect(local).await.expect("connexion au tunnel");
-        client.write_all(message).await.expect("écriture dans le tunnel");
+        let mut client = TcpStream::connect(local)
+            .await
+            .expect("connexion au tunnel");
+        client
+            .write_all(message)
+            .await
+            .expect("écriture dans le tunnel");
         let mut received = vec![0; message.len()];
         tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut received))
             .await
@@ -607,7 +788,10 @@ async fn local_tunnel_carries_data_both_ways_and_stops_on_request() {
         .expect("arrêt dans les temps")
         .expect("superviseur terminé");
     assert_eq!(reason, Message::TunnelsStopped);
-    assert!(TcpStream::connect(local).await.is_err(), "le port local doit être libéré");
+    assert!(
+        TcpStream::connect(local).await.is_err(),
+        "le port local doit être libéré"
+    );
 }
 
 #[tokio::test]
@@ -626,7 +810,10 @@ async fn busy_local_port_is_reported_without_blocking_other_tunnels() {
 
     let (listeners, statuses) = bind_all(&[busy, free]).await;
     assert_eq!(listeners.len(), 1);
-    assert!(statuses[0].error.is_some(), "le port occupé doit être signalé");
+    assert!(
+        statuses[0].error.is_some(),
+        "le port occupé doit être signalé"
+    );
     assert_eq!(statuses[1].error, None);
 }
 
@@ -646,7 +833,11 @@ async fn sftp_lists_creates_renames_and_deletes() {
     let handle = authenticated_handle(ssh_port).await;
     let sftp = open_sftp(&handle).await.expect("sous-système SFTP");
 
-    let home_path = sftp.canonicalize(".").await.expect("dossier personnel").to_string();
+    let home_path = sftp
+        .canonicalize(".")
+        .await
+        .expect("dossier personnel")
+        .to_string();
     assert_eq!(home_path, "/home");
 
     let entries = list(&sftp, &home_path).await.expect("liste du dossier");
@@ -656,28 +847,50 @@ async fn sftp_lists_creates_renames_and_deletes() {
     } else {
         &["app", ".env", "Zeta.txt"]
     };
-    assert_eq!(names, expected, "dossiers d’abord, puis fichiers, sans tenir compte de la casse");
+    assert_eq!(
+        names, expected,
+        "dossiers d’abord, puis fichiers, sans tenir compte de la casse"
+    );
     if cfg!(unix) {
-        let link = entries.iter().find(|entry| entry.name == "app-link").expect("lien listé");
+        let link = entries
+            .iter()
+            .find(|entry| entry.name == "app-link")
+            .expect("lien listé");
         assert_eq!(link.kind, EntryKind::Dir);
         assert!(link.is_link);
     }
-    let zeta = entries.iter().find(|entry| entry.name == "Zeta.txt").expect("fichier listé");
+    let zeta = entries
+        .iter()
+        .find(|entry| entry.name == "Zeta.txt")
+        .expect("fichier listé");
     assert_eq!(zeta.size, Some(4));
     assert_eq!(zeta.path, "/home/Zeta.txt");
 
-    sftp.create_dir(join(&home_path, "new")).await.expect("création du dossier");
+    sftp.create_dir(join(&home_path, "new"))
+        .await
+        .expect("création du dossier");
     assert!(home.join("new").is_dir());
 
-    sftp.rename(join(&home_path, "Zeta.txt"), join(&home_path, "new/zeta.txt"))
-        .await
-        .expect("renommage");
+    sftp.rename(
+        join(&home_path, "Zeta.txt"),
+        join(&home_path, "new/zeta.txt"),
+    )
+    .await
+    .expect("renommage");
     assert!(home.join("new/zeta.txt").is_file());
 
-    remove_tree(&sftp, &join(&home_path, "app")).await.expect("suppression récursive");
-    assert!(!home.join("app").exists(), "le dossier et tout son contenu doivent disparaître");
+    remove_tree(&sftp, &join(&home_path, "app"))
+        .await
+        .expect("suppression récursive");
+    assert!(
+        !home.join("app").exists(),
+        "le dossier et tout son contenu doivent disparaître"
+    );
     if cfg!(unix) {
-        assert!(home.join("app-link").symlink_metadata().is_ok(), "un lien vers le dossier n’est pas suivi");
+        assert!(
+            home.join("app-link").symlink_metadata().is_ok(),
+            "un lien vers le dossier n’est pas suivi"
+        );
     }
 }
 
@@ -711,9 +924,18 @@ async fn sftp_upload_and_download_round_trip_with_progress() {
     )
     .await
     .expect("envoi");
-    assert_eq!(std::fs::read(remote_root.join("home/backup.bin")).expect("fichier envoyé"), content);
-    assert!(!remote_root.join("home/backup.bin.sshelf-part").exists(), "le fichier partiel doit disparaître");
-    assert_eq!(uploaded.last(), Some(&(content.len() as u64, Some(content.len() as u64))));
+    assert_eq!(
+        std::fs::read(remote_root.join("home/backup.bin")).expect("fichier envoyé"),
+        content
+    );
+    assert!(
+        !remote_root.join("home/backup.bin.sshelf-part").exists(),
+        "le fichier partiel doit disparaître"
+    );
+    assert_eq!(
+        uploaded.last(),
+        Some(&(content.len() as u64, Some(content.len() as u64)))
+    );
 
     let mut downloaded = Vec::new();
     let destination = local.join("copy.bin");
@@ -726,9 +948,15 @@ async fn sftp_upload_and_download_round_trip_with_progress() {
     )
     .await
     .expect("téléchargement");
-    assert_eq!(std::fs::read(&destination).expect("fichier téléchargé"), content);
+    assert_eq!(
+        std::fs::read(&destination).expect("fichier téléchargé"),
+        content
+    );
     assert!(!local.join("copy.bin.sshelf-part").exists());
-    assert_eq!(downloaded.last(), Some(&(content.len() as u64, Some(content.len() as u64))));
+    assert_eq!(
+        downloaded.last(),
+        Some(&(content.len() as u64, Some(content.len() as u64)))
+    );
 }
 
 #[tokio::test]
@@ -747,22 +975,52 @@ async fn sftp_upload_replaces_and_cancels_without_leftovers() {
     let running = std::sync::atomic::AtomicBool::new(false);
     let local_notes = local.join("notes.txt").to_string_lossy().into_owned();
 
-    upload(&sftp, &local_notes, "/home/notes.txt", true, &running, |_: Progress| {})
-        .await
-        .expect("remplacement");
-    assert_eq!(std::fs::read(remote_root.join("home/notes.txt")).expect("fichier remplacé"), b"nouveau");
+    upload(
+        &sftp,
+        &local_notes,
+        "/home/notes.txt",
+        true,
+        &running,
+        |_: Progress| {},
+    )
+    .await
+    .expect("remplacement");
+    assert_eq!(
+        std::fs::read(remote_root.join("home/notes.txt")).expect("fichier remplacé"),
+        b"nouveau"
+    );
 
     let cancelled = std::sync::atomic::AtomicBool::new(true);
-    let result = upload(&sftp, &local_notes, "/home/cancelled.txt", false, &cancelled, |_: Progress| {}).await;
+    let result = upload(
+        &sftp,
+        &local_notes,
+        "/home/cancelled.txt",
+        false,
+        &cancelled,
+        |_: Progress| {},
+    )
+    .await;
     assert_eq!(result, Err(TransferFailure::Cancelled));
     assert!(!remote_root.join("home/cancelled.txt").exists());
-    assert!(!remote_root.join("home/cancelled.txt.sshelf-part").exists(), "un envoi annulé ne laisse rien");
+    assert!(
+        !remote_root.join("home/cancelled.txt.sshelf-part").exists(),
+        "un envoi annulé ne laisse rien"
+    );
 
-    let result = download(&sftp, "/home/notes.txt", &local.join("cancelled.txt").to_string_lossy(), &cancelled, |_: Progress| {}).await;
+    let result = download(
+        &sftp,
+        "/home/notes.txt",
+        &local.join("cancelled.txt").to_string_lossy(),
+        &cancelled,
+        |_: Progress| {},
+    )
+    .await;
     assert_eq!(result, Err(TransferFailure::Cancelled));
     assert!(!local.join("cancelled.txt").exists());
-    assert!(!local.join("cancelled.txt.sshelf-part").exists(), "un téléchargement annulé ne laisse rien");
-
+    assert!(
+        !local.join("cancelled.txt.sshelf-part").exists(),
+        "un téléchargement annulé ne laisse rien"
+    );
 }
 
 fn write_tree(root: &Path) {
@@ -779,7 +1037,11 @@ fn tree_listing(root: &Path) -> Vec<(String, Option<Vec<u8>>)> {
     while let Some(dir) = pending.pop() {
         for entry in std::fs::read_dir(&dir).expect("lecture") {
             let path = entry.expect("entrée").path();
-            let relative = path.strip_prefix(root).expect("relatif").to_string_lossy().replace('\\', "/");
+            let relative = path
+                .strip_prefix(root)
+                .expect("relatif")
+                .to_string_lossy()
+                .replace('\\', "/");
             let metadata = std::fs::symlink_metadata(&path).expect("métadonnées");
             if metadata.is_dir() {
                 found.push((format!("{relative}/"), None));
@@ -801,7 +1063,8 @@ async fn sftp_folder_round_trip_keeps_structure_and_skips_links() {
     let local = dir.path().join("local");
     write_tree(&local.join("project"));
     #[cfg(unix)]
-    std::os::unix::fs::symlink(local.join("project/logs"), local.join("project/logs-link")).expect("lien");
+    std::os::unix::fs::symlink(local.join("project/logs"), local.join("project/logs-link"))
+        .expect("lien");
 
     let ssh_port = start_server_with_sftp("host_a", Some(remote_root.clone())).await;
     let handle = authenticated_handle(ssh_port).await;
@@ -828,7 +1091,11 @@ async fn sftp_folder_round_trip_keeps_structure_and_skips_links() {
 
     let mut expected = tree_listing(&local.join("project"));
     expected.retain(|(path, _)| !path.starts_with("logs-link"));
-    assert_eq!(tree_listing(&remote_root.join("home/project")), expected, "même arborescence, dossier vide compris");
+    assert_eq!(
+        tree_listing(&remote_root.join("home/project")),
+        expected,
+        "même arborescence, dossier vide compris"
+    );
 
     std::fs::create_dir_all(local.join("downloads/project")).expect("dossier déjà présent");
     let summary = download(
@@ -841,7 +1108,11 @@ async fn sftp_folder_round_trip_keeps_structure_and_skips_links() {
     .await
     .expect("téléchargement du dossier");
     assert_eq!(summary.files, 3);
-    assert!(summary.destination.ends_with("project (1)"), "un dossier existant n’est pas écrasé : {}", summary.destination);
+    assert!(
+        summary.destination.ends_with("project (1)"),
+        "un dossier existant n’est pas écrasé : {}",
+        summary.destination
+    );
     assert_eq!(tree_listing(&local.join("downloads/project (1)")), expected);
 }
 
@@ -850,8 +1121,10 @@ async fn sftp_folder_upload_merges_and_reports_failures_without_stopping() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let remote_root = dir.path().join("remote");
     std::fs::create_dir_all(remote_root.join("home/project")).expect("dossier distant");
-    std::fs::write(remote_root.join("home/project/readme.txt"), b"old remote").expect("fichier distant");
-    std::fs::write(remote_root.join("home/project/keep.txt"), b"untouched").expect("fichier distant");
+    std::fs::write(remote_root.join("home/project/readme.txt"), b"old remote")
+        .expect("fichier distant");
+    std::fs::write(remote_root.join("home/project/keep.txt"), b"untouched")
+        .expect("fichier distant");
     let local = dir.path().join("local");
     write_tree(&local.join("project"));
 
@@ -863,15 +1136,31 @@ async fn sftp_folder_upload_merges_and_reports_failures_without_stopping() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(local.join("project/logs/2025/old.log"), std::fs::Permissions::from_mode(0o000))
-            .expect("fichier illisible");
+        std::fs::set_permissions(
+            local.join("project/logs/2025/old.log"),
+            std::fs::Permissions::from_mode(0o000),
+        )
+        .expect("fichier illisible");
     }
 
-    let summary = upload(&sftp, &local.join("project").to_string_lossy(), "/home/project", true, &running, |_: Progress| {})
-        .await
-        .expect("fusion du dossier");
-    assert_eq!(std::fs::read(remote_root.join("home/project/readme.txt")).expect("remplacé"), b"hello");
-    assert_eq!(std::fs::read(remote_root.join("home/project/keep.txt")).expect("conservé"), b"untouched");
+    let summary = upload(
+        &sftp,
+        &local.join("project").to_string_lossy(),
+        "/home/project",
+        true,
+        &running,
+        |_: Progress| {},
+    )
+    .await
+    .expect("fusion du dossier");
+    assert_eq!(
+        std::fs::read(remote_root.join("home/project/readme.txt")).expect("remplacé"),
+        b"hello"
+    );
+    assert_eq!(
+        std::fs::read(remote_root.join("home/project/keep.txt")).expect("conservé"),
+        b"untouched"
+    );
     assert!(remote_root.join("home/project/logs/app.log").is_file());
     if cfg!(unix) && !is_root() {
         assert_eq!(summary.files, 2);
@@ -880,13 +1169,24 @@ async fn sftp_folder_upload_merges_and_reports_failures_without_stopping() {
     }
 
     let cancelled = std::sync::atomic::AtomicBool::new(true);
-    let result = upload(&sftp, &local.join("project").to_string_lossy(), "/home/cancelled", false, &cancelled, |_: Progress| {}).await;
+    let result = upload(
+        &sftp,
+        &local.join("project").to_string_lossy(),
+        "/home/cancelled",
+        false,
+        &cancelled,
+        |_: Progress| {},
+    )
+    .await;
     assert_eq!(result, Err(TransferFailure::Cancelled));
     let leftovers: Vec<_> = tree_listing(&remote_root.join("home"))
         .into_iter()
         .filter(|(path, _)| path.ends_with(".sshelf-part"))
         .collect();
-    assert!(leftovers.is_empty(), "aucun fichier partiel : {leftovers:?}");
+    assert!(
+        leftovers.is_empty(),
+        "aucun fichier partiel : {leftovers:?}"
+    );
 }
 
 fn is_root() -> bool {

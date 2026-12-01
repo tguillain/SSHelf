@@ -29,10 +29,20 @@ jobs:
           node-version: lts/*
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
       - run: npm ci
       - run: npm run build
+      - run: npm test
+      - name: Check Rust formatting
+        if: matrix.platform == 'ubuntu-22.04'
+        run: cargo fmt --check
+        working-directory: src-tauri
+      - name: Lint Rust with Clippy
+        run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
