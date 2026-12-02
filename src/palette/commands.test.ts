@@ -44,6 +44,7 @@ const context = (overrides: Partial<PaletteContext> = {}): PaletteContext => {
     locale: 'en',
     tunnelStatusOf: () => null,
     snippets: [],
+    isBroadcasting: false,
     canSendSnippets: true,
     messages: en,
     actions,
@@ -130,5 +131,16 @@ describe('palette commands', () => {
       expect(commands.some((command) => command.group === 'snippets')).toBe(false);
       expect(commands.some((command) => command.id === 'action:new-snippet')).toBe(true);
     });
+  });
+
+  it('offers broadcast once two tabs are open, and puts Stop first while it is on', () => {
+    const second: Session = { id: 's2', connectionId: 'web', ordinal: 1, status: 'connected' };
+    expect(buildCommands(context()).some((command) => command.id === 'action:broadcast')).toBe(false);
+    const start = buildCommands(context({ sessions: [session, second] })).find((command) => command.id === 'action:broadcast');
+    expect(start).toMatchObject({ title: 'Type in several tabs at once', isPrimary: false });
+    const stop = buildCommands(context({ sessions: [session, second], isBroadcasting: true })).find(
+      (command) => command.id === 'action:broadcast',
+    );
+    expect(stop).toMatchObject({ title: 'Stop typing in several tabs', isPrimary: true });
   });
 });

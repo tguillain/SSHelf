@@ -3,6 +3,7 @@ import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { sessionLabel } from '../sessions/sessionLabel';
 import type { Session } from '../sessions/useSessions';
+import { BROADCAST_SHORTCUT } from '../broadcast/BroadcastBanner';
 import { Icon } from '../ui/Icon';
 
 type TabBarProps = {
@@ -16,6 +17,9 @@ type TabBarProps = {
   onToggleSplit: () => void;
   isFilesOpen: boolean;
   onToggleFiles: () => void;
+  broadcastReceivers: ReadonlySet<string> | null;
+  onToggleBroadcast: () => void;
+  onToggleBroadcastTab: (sessionId: string) => void;
 };
 
 export const TabBar = ({
@@ -29,6 +33,9 @@ export const TabBar = ({
   onToggleSplit,
   isFilesOpen,
   onToggleFiles,
+  broadcastReceivers,
+  onToggleBroadcast,
+  onToggleBroadcastTab,
 }: TabBarProps) => {
   const { messages } = useI18n();
 
@@ -42,8 +49,24 @@ export const TabBar = ({
         }
         const isActive = session.id === activeId;
         const label = sessionLabel(connection, session);
+        const isReceiving = broadcastReceivers?.has(session.id) ?? false;
         return (
-          <div key={session.id} className={`tab${isActive ? ' tab--active' : ''}`}>
+          <div
+            key={session.id}
+            className={`tab${isActive ? ' tab--active' : ''}${isReceiving ? ' tab--broadcast' : ''}`}
+          >
+            {broadcastReceivers && (
+              <button
+                type="button"
+                className="tab__broadcast"
+                aria-pressed={isReceiving}
+                aria-label={messages.broadcast.tabToggle(label, isReceiving)}
+                title={messages.broadcast.tabToggle(label, isReceiving)}
+                onClick={() => onToggleBroadcastTab(session.id)}
+              >
+                <Icon name={isReceiving ? 'broadcast' : 'square'} size={13} />
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -81,6 +104,17 @@ export const TabBar = ({
     >
       <Icon name="folder" size={15} />
       {messages.tabs.files}
+    </button>
+    <button
+      type="button"
+      className={`button button--outline tabbar__split${broadcastReceivers ? ' tabbar__broadcast--on' : ''}`}
+      aria-pressed={broadcastReceivers !== null}
+      title={messages.broadcast.buttonHint(BROADCAST_SHORTCUT)}
+      disabled={broadcastReceivers === null && sessions.length < 2}
+      onClick={onToggleBroadcast}
+    >
+      <Icon name="broadcast" size={15} />
+      {messages.broadcast.button}
     </button>
     <button
       type="button"

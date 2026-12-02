@@ -42,6 +42,7 @@ export type PaletteActions = {
   switchLanguage: () => void;
   sendSnippet: (snippet: Snippet, run: boolean) => void;
   newSnippet: () => void;
+  toggleBroadcast: () => void;
 };
 
 export type PaletteContext = {
@@ -55,6 +56,7 @@ export type PaletteContext = {
   locale: Locale;
   tunnelStatusOf: (connectionId: string) => TunnelStatus | null;
   snippets: Snippet[];
+  isBroadcasting: boolean;
   canSendSnippets: boolean;
   messages: Messages;
   actions: PaletteActions;
@@ -185,6 +187,17 @@ export const buildCommands = (context: PaletteContext): Command[] => {
         runAlternate: () => actions.sendSnippet(snippet, true),
       });
     }
+  }
+  if (context.isBroadcasting || context.sessions.length > 1) {
+    commands.push({
+      id: 'action:broadcast',
+      group: 'actions',
+      title: context.isBroadcasting ? text.broadcastStop : text.broadcastStart,
+      icon: 'broadcast',
+      keywords: text.broadcastKeywords,
+      isPrimary: context.isBroadcasting,
+      run: actions.toggleBroadcast,
+    });
   }
   commands.push(
     { id: 'action:new-snippet', group: 'actions', title: text.newSnippet, icon: 'snippet', keywords: text.snippetKeywords, isPrimary: false, run: actions.newSnippet },

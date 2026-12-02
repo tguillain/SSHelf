@@ -183,6 +183,9 @@ export const en: Messages = {
     placeholder: 'Search servers, tabs, snippets and actions',
     groups: { recent: 'Recent', servers: 'Servers', tabs: 'Open tabs', snippets: 'Snippets', actions: 'Actions' },
     snippetsFor: (target) => `Snippets · sent to ${target}`,
+    broadcastStart: 'Type in several tabs at once',
+    broadcastStop: 'Stop typing in several tabs',
+    broadcastKeywords: 'broadcast synchronize multiple all tabs',
     pasteSnippet: 'Paste',
     newSnippet: 'New snippet…',
     snippetKeywords: 'snippet command saved add',
@@ -318,6 +321,19 @@ export const en: Messages = {
     fingerprint: 'Fingerprint',
     refuse: 'Refuse',
     trust: 'Trust and continue',
+  },
+  broadcast: {
+    button: 'Broadcast',
+    buttonHint: (shortcut) => `Type in several tabs at once (${shortcut})`,
+    tabToggle: (label, isReceiving) => (isReceiving ? `Stop sending typing to ${label}` : `Send typing to ${label}`),
+    receiving: (count, names) =>
+      count < 2
+        ? 'No other tab receives your typing yet. Click the marker on a tab to add it.'
+        : `Typing goes to ${count} tabs: ${names}.`,
+    notIncluded: (count) =>
+      `Broadcast is on for ${count} ${count === 1 ? 'tab' : 'tabs'}, but not this one: what you type here stays here.`,
+    includesProduction: (names) => `Including production: ${names}.`,
+    stop: 'Stop',
   },
   questions: {
     title: (server) => `${server} asks for more to log in`,

@@ -14,6 +14,8 @@ import type { SessionStatus } from '../sessions/useSessions';
 import { useSettings } from '../settings/useSettings';
 import { FilesPanel } from '../files/FilesPanel';
 import type { SnippetRequest } from '../snippets/types';
+import { BroadcastBanner, type BroadcastInfo } from '../broadcast/BroadcastBanner';
+import type { Writer } from '../broadcast/useBroadcast';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
@@ -37,6 +39,10 @@ type TerminalPaneProps = {
   onFocus: () => void;
   onStatusChange: (status: SessionStatus) => void;
   snippetRequest: SnippetRequest | null;
+  broadcast: BroadcastInfo | null;
+  onStopBroadcast: () => void;
+  onInput: (data: string) => void;
+  onWriterChange: (writer: Writer | null) => void;
 };
 
 const openLink = (event: MouseEvent, uri: string) => {
@@ -58,6 +64,10 @@ export const TerminalPane = ({
   onFocus,
   onStatusChange,
   snippetRequest,
+  broadcast,
+  onStopBroadcast,
+  onInput,
+  onWriterChange,
 }: TerminalPaneProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -65,6 +75,10 @@ export const TerminalPane = ({
   const searchRef = useRef<SearchAddon | null>(null);
   const sessionRef = useRef<SshSession | null>(null);
   const onStatusChangeRef = useRef(onStatusChange);
+  const onInputRef = useRef(onInput);
+  onInputRef.current = onInput;
+  const onWriterChangeRef = useRef(onWriterChange);
+  onWriterChangeRef.current = onWriterChange;
   const connectionRef = useRef(connection);
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -194,7 +208,9 @@ export const TerminalPane = ({
       onPrompt: setPrompt,
       messages: () => messagesRef.current,
       currentRoute: () => routeRef.current,
+      onInput: (data) => onInputRef.current(data),
     });
+    onWriterChangeRef.current((data) => session.write(data));
     const observer = new ResizeObserver(() => {
       if (container.offsetParent !== null) {
         fit.fit();
@@ -209,6 +225,7 @@ export const TerminalPane = ({
       observer.disconnect();
       container.removeEventListener('mouseup', handleMouseUp);
       container.removeEventListener('contextmenu', handleContextMenu);
+      onWriterChangeRef.current(null);
       session.dispose();
       terminal.dispose();
       terminalRef.current = null;
@@ -282,6 +299,7 @@ export const TerminalPane = ({
           {messages.terminal.productionWarning}
         </div>
       )}
+      {broadcast && <BroadcastBanner info={broadcast} onStop={onStopBroadcast} />}
       <div className="pane__body">
         <div className="pane__terminal" ref={containerRef} onMouseDown={onFocus} />
         {showFiles && <FilesPanel sessionId={backendSessionId} onClose={onCloseFiles} />}

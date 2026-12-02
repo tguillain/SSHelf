@@ -28,7 +28,9 @@ export type IconName =
   | 'folderPlus'
   | 'upload'
   | 'folderUp'
-  | 'snippet';
+  | 'snippet'
+  | 'broadcast'
+  | 'square';
 
 const PATHS: Record<IconName, ReactNode> = {
   folderUp: (
@@ -70,6 +72,13 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   check: <path d="M5 12l5 5 9-10" />,
+  square: <rect x="5" y="5" width="14" height="14" rx="3" />,
+  broadcast: (
+    <>
+      <circle cx="12" cy="12" r="1.6" />
+      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+    </>
+  ),
   snippet: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />,
   tunnel: (
     <>

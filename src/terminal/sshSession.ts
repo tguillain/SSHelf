@@ -42,6 +42,7 @@ export type SessionCallbacks = {
   onStatus: (status: SessionStatus) => void;
   onPrompt: (prompt: SessionPrompt | null) => void;
   messages: () => Messages;
+  onInput: (data: string) => void;
 };
 
 export type SshSession = {
@@ -51,6 +52,7 @@ export type SshSession = {
   cancelPrompt: () => void;
   dispose: () => void;
   currentSessionId: () => string | null;
+  write: (data: string) => void;
 };
 
 type Phase = 'connecting' | 'connected' | 'closed' | 'disposed';
@@ -246,6 +248,7 @@ export const createSshSession = (
   const dataSubscription = terminal.onData((data) => {
     if (phase === 'connected' && sessionId) {
       void sshWrite(sessionId, data);
+      callbacks.onInput(data);
     } else if (phase === 'closed' && data === '\r') {
       terminal.write(NEWLINE);
       void connect();
@@ -301,6 +304,11 @@ export const createSshSession = (
       showClosed(callbacks.messages().terminal.cancelled, yellow);
     },
     currentSessionId: () => (phase === 'connected' ? sessionId : null),
+    write: (data) => {
+      if (phase === 'connected' && sessionId) {
+        void sshWrite(sessionId, data);
+      }
+    },
     dispose: () => {
       const id = sessionId;
       const wasAwaitingHostKey = isAwaitingHostKey;

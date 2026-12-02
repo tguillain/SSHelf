@@ -30,6 +30,8 @@ import { CommandPalette } from './palette/CommandPalette';
 import { useSettings } from './settings/useSettings';
 import type { SnippetRequest } from './snippets/types';
 import { useSnippets } from './snippets/useSnippets';
+import { useBroadcast } from './broadcast/useBroadcast';
+import type { BroadcastInfo } from './broadcast/BroadcastBanner';
 
 const RECENT_COUNT = 3;
 
@@ -55,6 +57,8 @@ export const App = () => {
   const setSettingsOpen = (isOpen: boolean) => setSettingsView(isOpen ? 'open' : 'closed');
   const [snippetRequest, setSnippetRequest] = useState<SnippetRequest | null>(null);
   const snippets = useSnippets();
+  const broadcast = useBroadcast();
+  const toggleBroadcastRef = useRef<() => void>(() => undefined);
   const [isPaletteOpen, setPaletteOpen] = useState(false);
   const [filesOpenIds, setFilesOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -104,6 +108,11 @@ export const App = () => {
       ) {
         event.preventDefault();
         searchRef.current?.focus();
+        return;
+      }
+      if (shortcut === 'broadcast') {
+        event.preventDefault();
+        toggleBroadcastRef.current();
         return;
       }
       if (shortcut === 'settings') {
@@ -178,6 +187,42 @@ export const App = () => {
     void tunnels.start(connection);
   };
 
+  const toggleBroadcast = () => {
+    if (broadcast.isOn) {
+      broadcast.stop();
+      return;
+    }
+    broadcast.start(
+      sessions.sessions
+        .filter(
+          (session) =>
+            session.status === 'connected' && connectionsById.get(session.connectionId)?.environment !== 'prod',
+        )
+        .map((session) => session.id),
+    );
+  };
+  toggleBroadcastRef.current = toggleBroadcast;
+
+  const broadcastReceivers = broadcast.receivers
+    ? new Set(sessions.sessions.filter((session) => broadcast.receivers?.has(session.id)).map((session) => session.id))
+    : null;
+  const broadcastInfo = (sessionId: string): BroadcastInfo | null => {
+    if (!broadcastReceivers) {
+      return null;
+    }
+    const receiving = sessions.sessions.flatMap((session) => {
+      const connection = connectionsById.get(session.connectionId);
+      return connection && broadcastReceivers.has(session.id) ? [{ connection, session }] : [];
+    });
+    return {
+      isReceiving: broadcastReceivers.has(sessionId),
+      names: receiving.map(({ connection, session }) => sessionLabel(connection, session)),
+      productionNames: receiving
+        .filter(({ connection }) => connection.environment === 'prod')
+        .map(({ connection, session }) => sessionLabel(connection, session)),
+    };
+  };
+
   const activeSessionId = sessions.activeId;
   const paletteCommands = isPaletteOpen
     ? buildCommands({
@@ -191,6 +236,7 @@ export const App = () => {
         locale,
         tunnelStatusOf: (connectionId) => tunnels.runs[connectionId]?.status ?? null,
         snippets: snippets.snippets,
+        isBroadcasting: broadcast.isOn,
         canSendSnippets: sessions.activeSession?.status === 'connected',
         messages,
         actions: {
@@ -216,6 +262,7 @@ export const App = () => {
               run,
               nonce: (current?.nonce ?? 0) + 1,
             })),
+          toggleBroadcast,
           newSnippet: () => {
             setSettingsView('newSnippet');
           },
@@ -274,6 +321,9 @@ export const App = () => {
             onToggleFiles={() =>
               sessions.activeId && setFilesOpen(sessions.activeId, !filesOpenIds.has(sessions.activeId))
             }
+            broadcastReceivers={broadcastReceivers}
+            onToggleBroadcast={toggleBroadcast}
+            onToggleBroadcastTab={broadcast.toggleTab}
           />
           {sessions.sessions.length > 0 ? (
             <div className="workspace__panes">
@@ -297,6 +347,10 @@ export const App = () => {
                     onCloseFiles={() => setFilesOpen(session.id, false)}
                     onFocus={() => sessions.focus(session.id)}
                     snippetRequest={snippetRequest?.sessionId === session.id ? snippetRequest : null}
+                    broadcast={broadcastInfo(session.id)}
+                    onStopBroadcast={broadcast.stop}
+                    onInput={(data) => broadcast.relay(session.id, data)}
+                    onWriterChange={(writer) => broadcast.registerWriter(session.id, writer)}
                   />
                 );
               })}
