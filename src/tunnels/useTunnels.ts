@@ -1,6 +1,7 @@
 import { Channel } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  sshAnswerAuthPrompt,
   sshAnswerHostKey,
   toConnectError,
   tunnelHostKeySessionId,
@@ -129,7 +130,17 @@ export const useTunnels = (routeOf: (connection: Connection) => RouteResult) => 
         if (!isCurrent()) {
           return;
         }
-        if (event.kind === 'hostKeyPrompt') {
+        if (event.kind === 'authPrompt') {
+          patch(id, {
+            prompt: {
+              kind: 'questions',
+              server: event.server,
+              name: event.name,
+              instructions: event.instructions,
+              questions: event.questions,
+            },
+          });
+        } else if (event.kind === 'hostKeyPrompt') {
           patch(id, {
             prompt: {
               kind: 'hostKey',
@@ -232,5 +243,15 @@ export const useTunnels = (routeOf: (connection: Connection) => RouteResult) => 
     [patch],
   );
 
-  return { runs, start, stop, submitSecret, answerHostKey, cancel: forget };
+  const answerQuestions = useCallback(
+    (connectionId: string, answers: string[] | null) => {
+      patch(connectionId, { prompt: null });
+      sshAnswerAuthPrompt(tunnelHostKeySessionId(connectionId), answers).catch((error: unknown) =>
+        console.warn('Could not answer the login questions', error),
+      );
+    },
+    [patch],
+  );
+
+  return { runs, start, stop, submitSecret, answerHostKey, answerQuestions, cancel: forget };
 };

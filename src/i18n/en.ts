@@ -319,6 +319,13 @@ export const en: Messages = {
     refuse: 'Refuse',
     trust: 'Trust and continue',
   },
+  questions: {
+    title: (server) => `${server} asks for more to log in`,
+    fromServer: (message) => `Message from the server: ${message}`,
+    untitled: 'Answer',
+    cancel: 'Cancel',
+    submit: 'Continue',
+  },
   secret: {
     password: 'Password',
     passphrase: 'Passphrase',
@@ -369,6 +376,9 @@ export const en: Messages = {
     sessionClosed: () => 'Session closed',
     tunnelsStopped: () => 'Tunnels stopped',
     portUnavailable: ({ detail }) => `unavailable (${detail})`,
+    secondStep: () => 'First step accepted, the server asks for one more',
+    loginCancelled: () => 'Login cancelled',
+    answersRejected: () => 'The server refused the answers (wrong or expired code?)',
     remotePortRefused: () => 'the server refused it (port already in use, or forwarding disabled)',
   },
 };

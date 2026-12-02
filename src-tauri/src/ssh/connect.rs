@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use super::auth::{self, secret_for, HopSecret};
 use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
-use super::handler::{ClientHandler, EventSink, PendingHostKeys, RemoteForwards};
+use super::handler::{ClientHandler, EventSink, PendingAnswers, PendingHostKeys, RemoteForwards};
 use super::message::Message;
 use crate::connections::Connection;
 
@@ -23,6 +23,7 @@ pub struct ConnectContext {
     pub session_id: String,
     pub events: EventSink,
     pub pending_host_keys: PendingHostKeys,
+    pub pending_answers: PendingAnswers,
     pub known_hosts: PathBuf,
     pub remote_forwards: RemoteForwards,
 }
@@ -182,7 +183,13 @@ pub async fn open_authenticated(
         progress(Message::Authenticating {
             user: hop.user.clone(),
         });
-        auth::authenticate(&mut handle, hop, secret_for(secrets, &hop.id))
+        let asker = auth::Asker {
+            session_id: &context.session_id,
+            server: &hop.name,
+            events: &context.events,
+            pending: &context.pending_answers,
+        };
+        auth::authenticate(&mut handle, hop, secret_for(secrets, &hop.id), &asker)
             .await
             .map_err(|error| error.for_connection(&hop.id))?;
         if is_target {

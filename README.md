@@ -99,6 +99,9 @@ Tunnels run on their own connection, so opening or closing terminal tabs doesn't
   macOS Keychain, Secret Service on Linux), never in plain text on disk.
 - Authentication by **password**, **private key** (encrypted or not) or **SSH agent**
   (OpenSSH, Pageant).
+- **Two-factor login**: when a server asks for more, such as a code from your authenticator app,
+  SSHelf shows its questions in a prompt. It also logs in to servers that only take passwords that
+  way. Codes are never saved.
 - **Warning banner** on production servers, so you always know where you're typing.
 - **Errors that point to the fix**: when a server refuses your key, SSHelf lists the likely causes
   (the username, the key missing from the server's `authorized_keys`, a different key expected).
@@ -176,6 +179,7 @@ SSHelf is just getting started. Here's what's next:
 - [x] Native macOS window buttons and <kbd>⌘</kbd> shortcuts
 - [ ] Notarized macOS app and signed Windows installers (no first-launch warning)
 - [x] Jump hosts (ProxyJump)
+- [x] Two-factor login (keyboard-interactive)
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
 now is the best time to shape where the project goes.

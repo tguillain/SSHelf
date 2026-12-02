@@ -12,7 +12,7 @@ use super::auth::HopSecret;
 use super::connect::{default_known_hosts, establish, ConnectContext, Established, TerminalSize};
 use super::errors::ConnectError;
 use super::events::SessionEvent;
-use super::handler::{ClientHandler, EventSink, PendingHostKeys};
+use super::handler::{ClientHandler, EventSink, PendingAnswers, PendingHostKeys};
 use super::message::Message;
 use crate::connections::Connection;
 
@@ -27,11 +27,16 @@ pub struct SshState {
     sessions: Mutex<HashMap<String, mpsc::UnboundedSender<Input>>>,
     handles: Mutex<HashMap<String, Arc<Handle<ClientHandler>>>>,
     pending_host_keys: PendingHostKeys,
+    pending_answers: PendingAnswers,
 }
 
 impl SshState {
     pub(super) fn pending_host_keys(&self) -> PendingHostKeys {
         self.pending_host_keys.clone()
+    }
+
+    pub(super) fn pending_answers(&self) -> PendingAnswers {
+        self.pending_answers.clone()
     }
 
     pub(super) fn handle(&self, session_id: &str) -> Option<Arc<Handle<ClientHandler>>> {
@@ -80,6 +85,7 @@ pub async fn ssh_connect(
         session_id: request.session_id.clone(),
         events: sink,
         pending_host_keys: state.pending_host_keys.clone(),
+        pending_answers: state.pending_answers.clone(),
         known_hosts: default_known_hosts(),
         remote_forwards: Default::default(),
     };
@@ -196,6 +202,22 @@ pub fn ssh_resize(
 #[tauri::command]
 pub fn ssh_close(state: State<'_, SshState>, session_id: String) {
     let _ = state.send(&session_id, Input::Close);
+}
+
+#[tauri::command]
+pub fn ssh_answer_auth_prompt(
+    state: State<'_, SshState>,
+    session_id: String,
+    answers: Option<Vec<String>>,
+) {
+    let sender = state
+        .pending_answers
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&session_id);
+    if let Some(sender) = sender {
+        let _ = sender.send(answers);
+    }
 }
 
 #[tauri::command]

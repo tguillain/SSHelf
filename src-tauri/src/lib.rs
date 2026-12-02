@@ -37,6 +37,7 @@ pub fn run() {
             ssh::session::ssh_resize,
             ssh::session::ssh_close,
             ssh::session::ssh_answer_host_key,
+            ssh::session::ssh_answer_auth_prompt,
             ssh::tunnels::tunnel_start,
             ssh::tunnels::tunnel_stop,
             ssh::sftp::sftp_home,

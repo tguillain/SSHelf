@@ -17,6 +17,7 @@ import type { SnippetRequest } from '../snippets/types';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
+import { QuestionsPrompt } from './QuestionsPrompt';
 import { SecretPrompt } from './SecretPrompt';
 import { matchShortcut } from './shortcuts';
 import { createSshSession, type SessionPrompt, type SshSession } from './sshSession';
@@ -293,6 +294,16 @@ export const TerminalPane = ({
                 algorithm={prompt.algorithm}
                 fingerprint={prompt.fingerprint}
                 onAnswer={(accept) => sessionRef.current?.answerHostKey(accept)}
+              />
+            ) : prompt.kind === 'questions' ? (
+              <QuestionsPrompt
+                key={prompt.questions.map((question) => question.text).join('\n')}
+                server={prompt.server}
+                name={prompt.name}
+                instructions={prompt.instructions}
+                questions={prompt.questions}
+                onSubmit={(answers) => sessionRef.current?.answerQuestions(answers)}
+                onCancel={() => sessionRef.current?.answerQuestions(null)}
               />
             ) : (
               <SecretPrompt

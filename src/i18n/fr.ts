@@ -320,6 +320,13 @@ export const fr: Messages = {
     refuse: 'Refuser',
     trust: 'Faire confiance et continuer',
   },
+  questions: {
+    title: (server) => `${server} demande une information pour se connecter`,
+    fromServer: (message) => `Message du serveur : ${message}`,
+    untitled: 'Réponse',
+    cancel: 'Annuler',
+    submit: 'Continuer',
+  },
   secret: {
     password: 'Mot de passe',
     passphrase: 'Phrase de passe',
@@ -370,6 +377,9 @@ export const fr: Messages = {
     sessionClosed: () => 'Session fermée',
     tunnelsStopped: () => 'Tunnels arrêtés',
     portUnavailable: ({ detail }) => `indisponible (${detail})`,
+    secondStep: () => 'Première étape acceptée, le serveur en demande une autre',
+    loginCancelled: () => 'Connexion annulée',
+    answersRejected: () => 'Le serveur a refusé les réponses (code faux ou expiré ?)',
     remotePortRefused: () => 'refusé par le serveur (port déjà pris, ou redirection désactivée)',
   },
 };
