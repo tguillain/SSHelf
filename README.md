@@ -96,6 +96,9 @@ Tunnels run on their own connection, so opening or closing terminal tabs doesn't
 - Automatic resizing, 10,000 lines of scrollback, JetBrains Mono font.
 - **Search the scrollback**, **zoom** the font, **copy on select** and **paste with a right-click**.
 - **Clickable links**: <kbd>Ctrl</kbd>+click a URL to open it in your browser.
+- **Save the output** of a tab to a text file with <kbd>⌘</kbd>+<kbd>S</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
+  elsewhere), or **record it live** until you stop, from the command palette: handy to keep the trace of
+  an upgrade. Colours are removed and progress bars keep only their last state.
 - **Snippets**: save the commands you type often in the settings, then send them from the command
   palette. <kbd>↵</kbd> pastes one into the active terminal so you can check it first,
   <kbd>⌘</kbd>+<kbd>↵</kbd> also runs it. Multi-line snippets paste as one block.
@@ -190,6 +193,7 @@ SSHelf is just getting started. Here's what's next:
 - [x] Two-factor login (keyboard-interactive)
 - [x] Broadcast typing to several tabs
 - [x] Export and import servers, tunnels and snippets
+- [x] Save or record a session's output
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
 now is the best time to shape where the project goes.

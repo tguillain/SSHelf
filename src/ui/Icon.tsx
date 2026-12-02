@@ -30,7 +30,8 @@ export type IconName =
   | 'folderUp'
   | 'snippet'
   | 'broadcast'
-  | 'square';
+  | 'square'
+  | 'record';
 
 const PATHS: Record<IconName, ReactNode> = {
   folderUp: (
@@ -72,6 +73,7 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   check: <path d="M5 12l5 5 9-10" />,
+  record: <circle cx="12" cy="12" r="6" />,
   square: <rect x="5" y="5" width="14" height="14" rx="3" />,
   broadcast: (
     <>

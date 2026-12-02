@@ -44,6 +44,8 @@ export type PaletteActions = {
   newSnippet: () => void;
   toggleBroadcast: () => void;
   openBackup: () => void;
+  saveOutput: () => void;
+  toggleRecording: () => void;
 };
 
 export type PaletteContext = {
@@ -58,6 +60,8 @@ export type PaletteContext = {
   tunnelStatusOf: (connectionId: string) => TunnelStatus | null;
   snippets: Snippet[];
   isBroadcasting: boolean;
+  isRecording: boolean;
+  saveOutputShortcut: string;
   canSendSnippets: boolean;
   messages: Messages;
   actions: PaletteActions;
@@ -188,6 +192,32 @@ export const buildCommands = (context: PaletteContext): Command[] => {
         runAlternate: () => actions.sendSnippet(snippet, true),
       });
     }
+  }
+  const activeSession = context.sessions.find((session) => session.id === context.activeSessionId);
+  const activeConnection = activeSession && context.connectionsById.get(activeSession.connectionId);
+  if (activeSession && activeConnection) {
+    const label = sessionLabel(activeConnection, activeSession);
+    commands.push(
+      {
+        id: 'action:save-output',
+        group: 'actions',
+        title: text.saveOutput(label),
+        hint: context.saveOutputShortcut,
+        icon: 'download',
+        keywords: text.outputKeywords,
+        isPrimary: false,
+        run: actions.saveOutput,
+      },
+      {
+        id: 'action:record-output',
+        group: 'actions',
+        title: context.isRecording ? text.stopRecording(label) : text.recordOutput(label),
+        icon: 'record',
+        keywords: text.outputKeywords,
+        isPrimary: context.isRecording,
+        run: actions.toggleRecording,
+      },
+    );
   }
   if (context.isBroadcasting || context.sessions.length > 1) {
     commands.push({

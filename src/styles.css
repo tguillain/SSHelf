@@ -2240,3 +2240,59 @@ select:focus-visible {
   color: var(--yellow) !important;
   font-size: 12px;
 }
+
+.recording-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.recording-bar--error {
+  color: var(--red);
+}
+
+.recording-bar__dot,
+.tab__recording {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.recording-bar__dot {
+  animation: recording-pulse 1.6s ease-in-out infinite;
+}
+
+.recording-bar__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recording-bar__stop {
+  height: 26px;
+  padding: 0 10px;
+}
+
+.tab__recording {
+  margin-left: 2px;
+}
+
+@keyframes recording-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recording-bar__dot {
+    animation: none;
+  }
+}

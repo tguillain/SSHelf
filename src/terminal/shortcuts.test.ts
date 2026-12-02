@@ -42,4 +42,11 @@ describe('keyboard shortcuts', () => {
     expect(matchShortcut(event('B', { ctrlKey: true, shiftKey: true }), true)).toBeNull();
     expect(matchShortcut(event('b', { ctrlKey: true }), false)).toBeNull();
   });
+
+  it('saves output with Cmd+S on a Mac and Ctrl+Shift+S elsewhere, leaving Ctrl+S to the shell', () => {
+    expect(matchShortcut(event('s', { metaKey: true }), true)).toBe('saveOutput');
+    expect(matchShortcut(event('S', { ctrlKey: true, shiftKey: true }), false)).toBe('saveOutput');
+    expect(matchShortcut(event('s', { ctrlKey: true }), false)).toBeNull();
+    expect(matchShortcut(event('s', { ctrlKey: true }), true)).toBeNull();
+  });
 });

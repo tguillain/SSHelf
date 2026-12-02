@@ -206,6 +206,10 @@ export const fr: Messages = {
     placeholder: 'Chercher des serveurs, onglets, snippets et actions',
     groups: { recent: 'Récents', servers: 'Serveurs', tabs: 'Onglets ouverts', snippets: 'Snippets', actions: 'Actions' },
     snippetsFor: (target) => `Snippets · envoyés à ${target}`,
+    saveOutput: (label) => `Enregistrer la sortie de ${label}…`,
+    recordOutput: (label) => `Enregistrer en continu la sortie de ${label}…`,
+    stopRecording: (label) => `Arrêter l’enregistrement de ${label}`,
+    outputKeywords: 'enregistrer exporter journal log sortie historique texte fichier',
     backup: 'Sauvegarder ou transférer les serveurs…',
     backupKeywords: 'exporter importer sauvegarde transfert fichier json',
     broadcastStart: 'Taper dans plusieurs onglets à la fois',
@@ -347,6 +351,14 @@ export const fr: Messages = {
     fingerprint: 'Empreinte',
     refuse: 'Refuser',
     trust: 'Faire confiance et continuer',
+  },
+  output: {
+    recording: (file, elapsed, lines) =>
+      `Enregistrement dans ${file} · ${elapsed} · ${lines} ${plural(lines, 'ligne')}`,
+    recordingTab: 'Sortie en cours d’enregistrement',
+    stop: 'Arrêter',
+    saved: (file, lines) => `${lines} ${plural(lines, 'ligne')} ${plural(lines, 'enregistrée')} dans ${file}`,
+    failed: (detail) => `Impossible d’écrire le fichier : ${detail}`,
   },
   broadcast: {
     button: 'Diffuser',

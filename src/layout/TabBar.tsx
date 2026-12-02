@@ -20,6 +20,7 @@ type TabBarProps = {
   broadcastReceivers: ReadonlySet<string> | null;
   onToggleBroadcast: () => void;
   onToggleBroadcastTab: (sessionId: string) => void;
+  recordingIds: ReadonlySet<string>;
 };
 
 export const TabBar = ({
@@ -36,6 +37,7 @@ export const TabBar = ({
   broadcastReceivers,
   onToggleBroadcast,
   onToggleBroadcastTab,
+  recordingIds,
 }: TabBarProps) => {
   const { messages } = useI18n();
 
@@ -77,6 +79,9 @@ export const TabBar = ({
             >
               <span className="tab__dot" style={{ background: ENVIRONMENT_COLORS[connection.environment] }} />
               <span className="tab__name">{label}</span>
+              {recordingIds.has(session.id) && (
+                <span className="tab__recording" role="img" aria-label={messages.output.recordingTab} title={messages.output.recordingTab} />
+              )}
               {session.status === 'connecting' && <Icon name="spinner" size={12} strokeWidth={3} className="spin tab__spinner" />}
             </button>
             <button
