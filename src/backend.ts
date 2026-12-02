@@ -13,6 +13,10 @@ export const importSshConfig = () => invoke<ImportedHost[]>('import_ssh_config')
 
 export const listPrivateKeys = () => invoke<string[]>('list_private_keys');
 
+export const writeBackup = (path: string, contents: string) => invoke<void>('write_backup', { path, contents });
+
+export const readBackup = (path: string) => invoke<string>('read_backup', { path });
+
 export const setMenuLocale = (locale: Locale) => invoke<void>('set_menu_locale', { locale });
 
 export const onOpenSettings = (handler: () => void) => listen('open-settings', handler);

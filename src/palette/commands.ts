@@ -43,6 +43,7 @@ export type PaletteActions = {
   sendSnippet: (snippet: Snippet, run: boolean) => void;
   newSnippet: () => void;
   toggleBroadcast: () => void;
+  openBackup: () => void;
 };
 
 export type PaletteContext = {
@@ -203,6 +204,7 @@ export const buildCommands = (context: PaletteContext): Command[] => {
     { id: 'action:new-snippet', group: 'actions', title: text.newSnippet, icon: 'snippet', keywords: text.snippetKeywords, isPrimary: false, run: actions.newSnippet },
     { id: 'action:new-connection', group: 'actions', title: messages.sidebar.newConnection, icon: 'plus', isPrimary: true, run: actions.newConnection },
     { id: 'action:import', group: 'actions', title: messages.sidebar.importConfig, icon: 'download', isPrimary: true, run: actions.importConfig },
+    { id: 'action:backup', group: 'actions', title: text.backup, icon: 'download', keywords: text.backupKeywords, isPrimary: false, run: actions.openBackup },
     { id: 'action:settings', group: 'actions', title: messages.settings.title, icon: 'settings', isPrimary: true, run: actions.openSettings },
   );
   for (const theme of THEMES) {

@@ -62,6 +62,23 @@ export const fr: Messages = {
     editorApp: 'Ouvrir les fichiers avec',
     editorPlaceholder: 'L’application par défaut de chaque type de fichier',
     editorHelp: 'Par exemple Visual Studio Code ou TextEdit. Laissez vide pour utiliser l’application que votre ordinateur associe à ce type de fichier.',
+    backup: {
+      title: 'Sauvegarde et transfert',
+      help: 'Enregistrez vos serveurs, tunnels et snippets dans un fichier, pour les sauvegarder ou les charger sur un autre ordinateur. Les mots de passe et phrases de passe n’y sont jamais inclus : ils restent dans le trousseau de cet ordinateur. Le fichier contient en revanche les adresses et noms d’utilisateur de vos serveurs : gardez-le en lieu sûr.',
+      export: 'Exporter…',
+      import: 'Importer…',
+      exported: (servers, snippets, file) =>
+        `${servers} serveur${servers === 1 ? '' : 's'} et ${snippets} snippet${snippets === 1 ? '' : 's'} exportés dans ${file}.`,
+      importedFrom: (file) => `Importé depuis ${file}`,
+      added: (servers, snippets) =>
+        `${servers} serveur${servers === 1 ? '' : 's'} et ${snippets} snippet${snippets === 1 ? '' : 's'} ajoutés.`,
+      alreadyHere: (names) => `Déjà présents, laissés tels quels : ${names}.`,
+      missingKey: (keyName, servers) =>
+        `${servers} utilisent la clé ${keyName}, absente de ~/.ssh sur cet ordinateur. Copiez-la avant de vous connecter.`,
+      notBackup: 'Ce fichier n’est pas une sauvegarde SSHelf.',
+      newer: 'Cette sauvegarde vient d’une version plus récente de SSHelf. Mettez SSHelf à jour, puis importez-la à nouveau.',
+      failed: (detail) => `Ça n’a pas marché : ${detail}`,
+    },
     snippets: {
       title: 'Snippets',
       help: (run) =>
@@ -183,6 +200,8 @@ export const fr: Messages = {
     placeholder: 'Chercher des serveurs, onglets, snippets et actions',
     groups: { recent: 'Récents', servers: 'Serveurs', tabs: 'Onglets ouverts', snippets: 'Snippets', actions: 'Actions' },
     snippetsFor: (target) => `Snippets · envoyés à ${target}`,
+    backup: 'Sauvegarder ou transférer les serveurs…',
+    backupKeywords: 'exporter importer sauvegarde transfert fichier json',
     broadcastStart: 'Taper dans plusieurs onglets à la fois',
     broadcastStop: 'Arrêter de taper dans plusieurs onglets',
     broadcastKeywords: 'broadcast diffuser synchroniser plusieurs tous onglets',

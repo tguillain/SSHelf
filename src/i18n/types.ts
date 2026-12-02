@@ -66,6 +66,20 @@ export type Messages = {
     editorApp: string;
     editorPlaceholder: string;
     editorHelp: string;
+    backup: {
+      title: string;
+      help: string;
+      export: string;
+      import: string;
+      exported: (servers: number, snippets: number, file: string) => string;
+      importedFrom: (file: string) => string;
+      added: (servers: number, snippets: number) => string;
+      alreadyHere: (names: string) => string;
+      missingKey: (keyName: string, servers: string) => string;
+      notBackup: string;
+      newer: string;
+      failed: (detail: string) => string;
+    };
     snippets: {
       title: string;
       help: (runShortcut: string) => string;
@@ -180,6 +194,8 @@ export type Messages = {
     placeholder: string;
     groups: Record<'recent' | 'servers' | 'tabs' | 'snippets' | 'actions', string>;
     snippetsFor: (target: string) => string;
+    backup: string;
+    backupKeywords: string;
     broadcastStart: string;
     broadcastStop: string;
     broadcastKeywords: string;

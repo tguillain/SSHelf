@@ -46,6 +46,9 @@ SSHelf puts all of that on a shelf.
 - **Jump hosts**: reach servers behind a bastion. Pick any saved server under *Connect through*;
   chains of several hops work too, and terminals, tunnels and files all follow the same route.
 - **Edit or duplicate** a saved connection: perfect for `web-01`, `web-02`, `web-03`…
+- **Back up or move your servers**: *Settings → Backup and transfer* exports your servers, tunnels and
+  snippets to one file, and imports it on another computer. Passwords never go in the file, and an
+  import only adds what's missing, then warns about key files this computer doesn't have.
 - **Username check**: a warning if a username has capital letters, since Linux usernames are
   case-sensitive and almost always lowercase.
 
@@ -185,6 +188,7 @@ SSHelf is just getting started. Here's what's next:
 - [x] Jump hosts (ProxyJump)
 - [x] Two-factor login (keyboard-interactive)
 - [x] Broadcast typing to several tabs
+- [x] Export and import servers, tunnels and snippets
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
 now is the best time to shape where the project goes.

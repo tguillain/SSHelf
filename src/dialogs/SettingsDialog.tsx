@@ -3,6 +3,9 @@ import { useI18n } from '../i18n/useI18n';
 import type { Locale } from '../i18n/types';
 import type { ThemePreference } from '../settings/types';
 import { useSettings } from '../settings/useSettings';
+import { BackupSection } from '../backup/BackupSection';
+import type { ImportPlan } from '../backup/backup';
+import type { Connection } from '../connections/types';
 import { SnippetsSection } from '../snippets/SnippetsSection';
 import type { Snippet } from '../snippets/types';
 import { Icon } from '../ui/Icon';
@@ -17,6 +20,9 @@ type SettingsDialogProps = {
   startWithNewSnippet: boolean;
   onSaveSnippet: (snippet: Snippet) => void;
   onRemoveSnippet: (snippetId: string) => void;
+  connections: Connection[];
+  highlightBackup: boolean;
+  onImport: (plan: ImportPlan) => void;
   onClose: () => void;
 };
 
@@ -36,6 +42,9 @@ export const SettingsDialog = ({
   startWithNewSnippet,
   onSaveSnippet,
   onRemoveSnippet,
+  connections,
+  highlightBackup,
+  onImport,
   onClose,
 }: SettingsDialogProps) => {
   const { locale, messages, setLocale } = useI18n();
@@ -210,6 +219,13 @@ export const SettingsDialog = ({
             startWithNew={startWithNewSnippet}
             onSave={onSaveSnippet}
             onRemove={onRemoveSnippet}
+          />
+
+          <BackupSection
+            connections={connections}
+            snippets={snippets}
+            isHighlighted={highlightBackup}
+            onImport={onImport}
           />
         </div>
       </div>
