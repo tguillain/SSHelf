@@ -1,6 +1,15 @@
 import { isMac } from '../ui/platform';
 
-export type TerminalShortcut = 'zoomIn' | 'zoomOut' | 'zoomReset' | 'settings' | 'palette' | 'search' | 'copy' | 'paste';
+export type TerminalShortcut =
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
+  | 'settings'
+  | 'palette'
+  | 'search'
+  | 'copy'
+  | 'paste'
+  | 'broadcast';
 
 export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortcut | null => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -34,6 +43,9 @@ export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortc
   }
   if (key === 'v') {
     return 'paste';
+  }
+  if (key === 'b' && (mac ? event.metaKey : event.ctrlKey)) {
+    return 'broadcast';
   }
   return null;
 };

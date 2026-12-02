@@ -35,4 +35,11 @@ describe('keyboard shortcuts', () => {
     expect(matchShortcut(event('k', { ctrlKey: true }), false)).toBeNull();
     expect(matchShortcut(event('K', { ctrlKey: true, shiftKey: true }), false)).toBe('palette');
   });
+
+  it('toggles broadcast with Cmd+Shift+B on a Mac and Ctrl+Shift+B elsewhere, leaving Ctrl+B to the shell on a Mac', () => {
+    expect(matchShortcut(event('B', { metaKey: true, shiftKey: true }), true)).toBe('broadcast');
+    expect(matchShortcut(event('B', { ctrlKey: true, shiftKey: true }), false)).toBe('broadcast');
+    expect(matchShortcut(event('B', { ctrlKey: true, shiftKey: true }), true)).toBeNull();
+    expect(matchShortcut(event('b', { ctrlKey: true }), false)).toBeNull();
+  });
 });

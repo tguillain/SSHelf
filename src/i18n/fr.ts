@@ -183,6 +183,9 @@ export const fr: Messages = {
     placeholder: 'Chercher des serveurs, onglets, snippets et actions',
     groups: { recent: 'Récents', servers: 'Serveurs', tabs: 'Onglets ouverts', snippets: 'Snippets', actions: 'Actions' },
     snippetsFor: (target) => `Snippets · envoyés à ${target}`,
+    broadcastStart: 'Taper dans plusieurs onglets à la fois',
+    broadcastStop: 'Arrêter de taper dans plusieurs onglets',
+    broadcastKeywords: 'broadcast diffuser synchroniser plusieurs tous onglets',
     pasteSnippet: 'Coller',
     newSnippet: 'Nouveau snippet…',
     snippetKeywords: 'snippet commande enregistrée ajouter',
@@ -319,6 +322,19 @@ export const fr: Messages = {
     fingerprint: 'Empreinte',
     refuse: 'Refuser',
     trust: 'Faire confiance et continuer',
+  },
+  broadcast: {
+    button: 'Diffuser',
+    buttonHint: (shortcut) => `Taper dans plusieurs onglets à la fois (${shortcut})`,
+    tabToggle: (label, isReceiving) => (isReceiving ? `Ne plus envoyer la frappe à ${label}` : `Envoyer la frappe à ${label}`),
+    receiving: (count, names) =>
+      count < 2
+        ? 'Aucun autre onglet ne reçoit encore votre frappe. Cliquez sur le repère d’un onglet pour l’ajouter.'
+        : `La frappe va dans ${count} onglets : ${names}.`,
+    notIncluded: (count) =>
+      `La diffusion est active pour ${count} onglet${count === 1 ? '' : 's'}, mais pas celui-ci : ce que vous tapez ici reste ici.`,
+    includesProduction: (names) => `Production incluse : ${names}.`,
+    stop: 'Arrêter',
   },
   questions: {
     title: (server) => `${server} demande une information pour se connecter`,

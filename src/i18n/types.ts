@@ -180,6 +180,9 @@ export type Messages = {
     placeholder: string;
     groups: Record<'recent' | 'servers' | 'tabs' | 'snippets' | 'actions', string>;
     snippetsFor: (target: string) => string;
+    broadcastStart: string;
+    broadcastStop: string;
+    broadcastKeywords: string;
     pasteSnippet: string;
     newSnippet: string;
     snippetKeywords: string;
@@ -300,6 +303,15 @@ export type Messages = {
     fingerprint: string;
     refuse: string;
     trust: string;
+  };
+  broadcast: {
+    button: string;
+    buttonHint: (shortcut: string) => string;
+    tabToggle: (label: string, isReceiving: boolean) => string;
+    receiving: (count: number, names: string) => string;
+    notIncluded: (count: number) => string;
+    includesProduction: (names: string) => string;
+    stop: string;
   };
   questions: {
     title: (server: string) => string;

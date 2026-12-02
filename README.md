@@ -54,6 +54,10 @@ SSHelf puts all of that on a shelf.
 - **Several sessions on the same server**: <kbd>Ctrl</kbd>+click a server (or its **+** button) to open
   another tab on it, for example to keep a `tail -f` running while you work.
 - **Split view** to keep two servers side by side.
+- **Broadcast**: type in several tabs at once, for example to run the same update on `web-01`,
+  `web-02` and `web-03`. Turn it on with the **Broadcast** button or <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd>
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> elsewhere), then pick the tabs. Production tabs are left out
+  until you add them, and a banner always shows which tabs receive your typing.
 - Connection dropped (sleep, a Wi-Fi change)? The tab **reconnects by itself**, or press <kbd>Enter</kbd>
   to reconnect right away.
 
@@ -180,6 +184,7 @@ SSHelf is just getting started. Here's what's next:
 - [ ] Notarized macOS app and signed Windows installers (no first-launch warning)
 - [x] Jump hosts (ProxyJump)
 - [x] Two-factor login (keyboard-interactive)
+- [x] Broadcast typing to several tabs
 
 Got an idea or a need? [Open an issue](https://github.com/tguillain/SSHelf/issues):
 now is the best time to shape where the project goes.
