@@ -86,6 +86,9 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm ci
+      - name: Compile the macOS app icon
+        if: matrix.platform == 'macos-latest'
+        run: ./scripts/build-app-icon.sh
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
