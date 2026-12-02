@@ -35,6 +35,9 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm ci
+      - name: Check the macOS app icon compiles
+        if: matrix.platform == 'macos-latest'
+        run: ./scripts/check-app-icon.sh
       - run: npm run build
       - run: npm test
       - name: Check Rust formatting
