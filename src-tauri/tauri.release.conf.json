@@ -1,5 +1,11 @@
 {
   "bundle": {
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "files": {
+        "Resources/Assets.car": "target/app-icon/Assets.car"
+      },
+      "infoPlist": "AppIcon.Info.plist"
+    }
   }
 }
