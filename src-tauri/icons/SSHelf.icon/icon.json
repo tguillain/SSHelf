@@ -1,0 +1,48 @@
+{
+  "fill": {
+    "solid": "srgb:0.30980,0.81961,0.64706,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "chevron.svg",
+          "name": "chevron",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.30980,0.81961,0.64706,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "underscore.svg",
+          "name": "underscore",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.30980,0.81961,0.64706,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
