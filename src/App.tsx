@@ -52,7 +52,7 @@ export const App = () => {
   const updater = useUpdater();
   const tunnels = useTunnels((connection) => resolveRoute(connection, connectionsById));
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [settingsView, setSettingsView] = useState<'closed' | 'open' | 'newSnippet'>('closed');
+  const [settingsView, setSettingsView] = useState<'closed' | 'open' | 'newSnippet' | 'backup'>('closed');
   const isSettingsOpen = settingsView !== 'closed';
   const setSettingsOpen = (isOpen: boolean) => setSettingsView(isOpen ? 'open' : 'closed');
   const [snippetRequest, setSnippetRequest] = useState<SnippetRequest | null>(null);
@@ -263,6 +263,7 @@ export const App = () => {
               nonce: (current?.nonce ?? 0) + 1,
             })),
           toggleBroadcast,
+          openBackup: () => setSettingsView('backup'),
           newSnippet: () => {
             setSettingsView('newSnippet');
           },
@@ -445,6 +446,12 @@ export const App = () => {
           startWithNewSnippet={settingsView === 'newSnippet'}
           onSaveSnippet={snippets.save}
           onRemoveSnippet={snippets.remove}
+          connections={connections}
+          highlightBackup={settingsView === 'backup'}
+          onImport={(plan) => {
+            mergeConnections(plan.connections);
+            snippets.addMany(plan.snippets);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

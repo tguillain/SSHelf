@@ -1,4 +1,5 @@
 mod app_menu;
+mod backup;
 mod connections;
 mod secrets;
 mod ssh;
@@ -32,6 +33,8 @@ pub fn run() {
             connections::save_connections,
             ssh_config::import_ssh_config,
             ssh_config::list_private_keys,
+            backup::write_backup,
+            backup::read_backup,
             ssh::session::ssh_connect,
             ssh::session::ssh_write,
             ssh::session::ssh_resize,

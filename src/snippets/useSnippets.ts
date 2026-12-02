@@ -20,5 +20,7 @@ export const useSnippets = () => {
     [change],
   );
 
-  return { snippets, save, remove };
+  const addMany = useCallback((added: Snippet[]) => change((current) => [...current, ...added]), [change]);
+
+  return { snippets, save, remove, addMany };
 };

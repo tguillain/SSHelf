@@ -2200,3 +2200,43 @@ select:focus-visible {
   height: 26px;
   padding: 0 10px;
 }
+
+.backup__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.backup__outcome {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--green);
+  line-height: 1.5;
+}
+
+.backup__outcome p {
+  margin: 0;
+  color: var(--text);
+}
+
+.backup__outcome p + p {
+  margin-top: 6px;
+}
+
+.backup__outcome--error {
+  color: var(--red);
+}
+
+.backup__detail {
+  color: var(--faint) !important;
+  font-size: 12px;
+}
+
+.backup__warning {
+  color: var(--yellow) !important;
+  font-size: 12px;
+}

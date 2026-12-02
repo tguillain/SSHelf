@@ -62,6 +62,22 @@ export const en: Messages = {
     editorApp: 'Open files with',
     editorPlaceholder: 'The default app for each file type',
     editorHelp: 'For example Visual Studio Code or TextEdit. Leave empty to use what your computer opens that kind of file with.',
+    backup: {
+      title: 'Backup and transfer',
+      help: 'Save your servers, tunnels and snippets to a file, to back them up or load them on another computer. Passwords and passphrases are never included: they stay in this computer’s keychain. The file does list your server addresses and usernames, so keep it somewhere private.',
+      export: 'Export…',
+      import: 'Import…',
+      exported: (servers, snippets, file) =>
+        `Exported ${countOf(servers, 'server')} and ${countOf(snippets, 'snippet')} to ${file}.`,
+      importedFrom: (file) => `Imported from ${file}`,
+      added: (servers, snippets) => `${countOf(servers, 'server')} and ${countOf(snippets, 'snippet')} added.`,
+      alreadyHere: (names) => `Already here, left as they are: ${names}.`,
+      missingKey: (keyName, servers) =>
+        `${servers} use the key ${keyName}, which isn’t in ~/.ssh on this computer. Copy it there before connecting.`,
+      notBackup: 'This file isn’t an SSHelf backup.',
+      newer: 'This backup comes from a newer version of SSHelf. Update SSHelf, then import it again.',
+      failed: (detail) => `That didn’t work: ${detail}`,
+    },
     snippets: {
       title: 'Snippets',
       help: (run) =>
@@ -183,6 +199,8 @@ export const en: Messages = {
     placeholder: 'Search servers, tabs, snippets and actions',
     groups: { recent: 'Recent', servers: 'Servers', tabs: 'Open tabs', snippets: 'Snippets', actions: 'Actions' },
     snippetsFor: (target) => `Snippets · sent to ${target}`,
+    backup: 'Back up or transfer servers…',
+    backupKeywords: 'export import backup transfer file json',
     broadcastStart: 'Type in several tabs at once',
     broadcastStop: 'Stop typing in several tabs',
     broadcastKeywords: 'broadcast synchronize multiple all tabs',
