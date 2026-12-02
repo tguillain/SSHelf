@@ -16,7 +16,7 @@ import { sessionLabel } from './sessions/sessionLabel';
 import { useSessions } from './sessions/useSessions';
 import { Sidebar } from './sidebar/Sidebar';
 import { matchShortcut } from './terminal/shortcuts';
-import { TerminalPane } from './terminal/TerminalPane';
+import { TerminalPane, type OutputRequest } from './terminal/TerminalPane';
 import { useFontSize } from './terminal/useFontSize';
 import { isMac } from './ui/platform';
 import { HostKeyPrompt } from './terminal/HostKeyPrompt';
@@ -59,6 +59,9 @@ export const App = () => {
   const snippets = useSnippets();
   const broadcast = useBroadcast();
   const toggleBroadcastRef = useRef<() => void>(() => undefined);
+  const [outputRequest, setOutputRequest] = useState<OutputRequest | null>(null);
+  const [recordingIds, setRecordingIds] = useState<ReadonlySet<string>>(new Set());
+  const requestOutputRef = useRef<(kind: OutputRequest['kind']) => void>(() => undefined);
   const [isPaletteOpen, setPaletteOpen] = useState(false);
   const [filesOpenIds, setFilesOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -108,6 +111,11 @@ export const App = () => {
       ) {
         event.preventDefault();
         searchRef.current?.focus();
+        return;
+      }
+      if (shortcut === 'saveOutput') {
+        event.preventDefault();
+        requestOutputRef.current('save');
         return;
       }
       if (shortcut === 'broadcast') {
@@ -217,6 +225,27 @@ export const App = () => {
   };
   toggleBroadcastRef.current = toggleBroadcast;
 
+  const requestOutput = (kind: OutputRequest['kind'], sessionId = sessions.activeId) => {
+    if (sessionId) {
+      setOutputRequest((current) => ({ sessionId, kind, nonce: (current?.nonce ?? 0) + 1 }));
+    }
+  };
+  requestOutputRef.current = (kind) => requestOutput(kind);
+
+  const setRecording = (sessionId: string, isRecording: boolean) =>
+    setRecordingIds((current) => {
+      if (current.has(sessionId) === isRecording) {
+        return current;
+      }
+      const next = new Set(current);
+      if (isRecording) {
+        next.add(sessionId);
+      } else {
+        next.delete(sessionId);
+      }
+      return next;
+    });
+
   const broadcastReceivers = broadcast.receivers
     ? new Set(sessions.sessions.filter((session) => broadcast.receivers?.has(session.id)).map((session) => session.id))
     : null;
@@ -251,6 +280,8 @@ export const App = () => {
         tunnelStatusOf: (connectionId) => tunnels.runs[connectionId]?.status ?? null,
         snippets: snippets.snippets,
         isBroadcasting: broadcast.isOn,
+        isRecording: activeSessionId !== null && recordingIds.has(activeSessionId),
+        saveOutputShortcut: isMac ? '⌘S' : 'Ctrl+Shift+S',
         canSendSnippets: sessions.activeSession?.status === 'connected',
         messages,
         actions: {
@@ -277,6 +308,9 @@ export const App = () => {
               nonce: (current?.nonce ?? 0) + 1,
             })),
           toggleBroadcast,
+          saveOutput: () => requestOutput('save'),
+          toggleRecording: () =>
+            requestOutput(activeSessionId !== null && recordingIds.has(activeSessionId) ? 'stop' : 'record'),
           openBackup: () => setSettingsView('backup'),
           newSnippet: () => {
             setSettingsView('newSnippet');
@@ -339,6 +373,7 @@ export const App = () => {
             broadcastReceivers={broadcastReceivers}
             onToggleBroadcast={toggleBroadcast}
             onToggleBroadcastTab={broadcast.toggleTab}
+            recordingIds={recordingIds}
           />
           {sessions.sessions.length > 0 ? (
             <div className="workspace__panes">
@@ -366,6 +401,8 @@ export const App = () => {
                     onStopBroadcast={broadcast.stop}
                     onInput={(data) => broadcast.relay(session.id, data)}
                     onWriterChange={(writer) => broadcast.registerWriter(session.id, writer)}
+                    outputRequest={outputRequest?.sessionId === session.id ? outputRequest : null}
+                    onRecordingChange={(isRecording) => setRecording(session.id, isRecording)}
                   />
                 );
               })}

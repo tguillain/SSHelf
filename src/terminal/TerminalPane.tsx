@@ -16,6 +16,8 @@ import { FilesPanel } from '../files/FilesPanel';
 import type { SnippetRequest } from '../snippets/types';
 import { BroadcastBanner, type BroadcastInfo } from '../broadcast/BroadcastBanner';
 import type { Writer } from '../broadcast/useBroadcast';
+import { RecordingBar } from '../output/RecordingBar';
+import { useOutputCapture } from '../output/useOutputCapture';
 import { Icon } from '../ui/Icon';
 import { copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
@@ -43,6 +45,14 @@ type TerminalPaneProps = {
   onStopBroadcast: () => void;
   onInput: (data: string) => void;
   onWriterChange: (writer: Writer | null) => void;
+  outputRequest: OutputRequest | null;
+  onRecordingChange: (isRecording: boolean) => void;
+};
+
+export type OutputRequest = {
+  sessionId: string;
+  kind: 'save' | 'record' | 'stop';
+  nonce: number;
 };
 
 const openLink = (event: MouseEvent, uri: string) => {
@@ -68,6 +78,8 @@ export const TerminalPane = ({
   onStopBroadcast,
   onInput,
   onWriterChange,
+  outputRequest,
+  onRecordingChange,
 }: TerminalPaneProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -89,6 +101,22 @@ export const TerminalPane = ({
   const settingsRef = useRef(settings);
   const themeRef = useRef(resolvedTheme);
   const [prompt, setPrompt] = useState<SessionPrompt | null>(null);
+  const output = useOutputCapture(terminalRef, label, connection, onRecordingChange);
+  const onOutputRef = useRef(output.onOutput);
+  onOutputRef.current = output.onOutput;
+
+  useEffect(() => {
+    if (!outputRequest) {
+      return;
+    }
+    if (outputRequest.kind === 'save') {
+      void output.saveScrollback();
+    } else if (outputRequest.kind === 'record') {
+      void output.startRecording();
+    } else {
+      output.stopRecording();
+    }
+  }, [outputRequest]);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
 
@@ -209,6 +237,7 @@ export const TerminalPane = ({
       messages: () => messagesRef.current,
       currentRoute: () => routeRef.current,
       onInput: (data) => onInputRef.current(data),
+      onOutput: (data) => onOutputRef.current(data),
     });
     onWriterChangeRef.current((data) => session.write(data));
     const observer = new ResizeObserver(() => {
@@ -300,6 +329,7 @@ export const TerminalPane = ({
         </div>
       )}
       {broadcast && <BroadcastBanner info={broadcast} onStop={onStopBroadcast} />}
+      <RecordingBar recording={output.recording} notice={output.notice} onStop={output.stopRecording} />
       <div className="pane__body">
         <div className="pane__terminal" ref={containerRef} onMouseDown={onFocus} />
         {showFiles && <FilesPanel sessionId={backendSessionId} onClose={onCloseFiles} />}

@@ -17,6 +17,10 @@ export const writeBackup = (path: string, contents: string) => invoke<void>('wri
 
 export const readBackup = (path: string) => invoke<string>('read_backup', { path });
 
+export const writeOutput = (path: string, contents: string) => invoke<void>('write_output', { path, contents });
+
+export const appendOutput = (path: string, contents: string) => invoke<void>('append_output', { path, contents });
+
 export const setMenuLocale = (locale: Locale) => invoke<void>('set_menu_locale', { locale });
 
 export const onOpenSettings = (handler: () => void) => listen('open-settings', handler);

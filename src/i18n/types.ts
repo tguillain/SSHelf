@@ -197,6 +197,10 @@ export type Messages = {
     placeholder: string;
     groups: Record<'recent' | 'servers' | 'tabs' | 'snippets' | 'actions', string>;
     snippetsFor: (target: string) => string;
+    saveOutput: (label: string) => string;
+    recordOutput: (label: string) => string;
+    stopRecording: (label: string) => string;
+    outputKeywords: string;
     backup: string;
     backupKeywords: string;
     broadcastStart: string;
@@ -322,6 +326,13 @@ export type Messages = {
     fingerprint: string;
     refuse: string;
     trust: string;
+  };
+  output: {
+    recording: (file: string, elapsed: string, lines: number) => string;
+    recordingTab: string;
+    stop: string;
+    saved: (file: string, lines: number) => string;
+    failed: (detail: string) => string;
   };
   broadcast: {
     button: string;

@@ -45,6 +45,8 @@ const context = (overrides: Partial<PaletteContext> = {}): PaletteContext => {
     tunnelStatusOf: () => null,
     snippets: [],
     isBroadcasting: false,
+    isRecording: false,
+    saveOutputShortcut: '⌘S',
     canSendSnippets: true,
     messages: en,
     actions,
@@ -142,5 +144,13 @@ describe('palette commands', () => {
       (command) => command.id === 'action:broadcast',
     );
     expect(stop).toMatchObject({ title: 'Stop typing in several tabs', isPrimary: true });
+  });
+
+  it('offers saving and recording the active tab, with Stop first while it records', () => {
+    const save = buildCommands(context()).find((command) => command.id === 'action:save-output');
+    expect(save).toMatchObject({ title: 'Save output of VPS Hostinger…', hint: '⌘S' });
+    const record = buildCommands(context({ isRecording: true })).find((command) => command.id === 'action:record-output');
+    expect(record).toMatchObject({ title: 'Stop recording VPS Hostinger', isPrimary: true });
+    expect(buildCommands(context({ activeSessionId: null })).some((command) => command.id === 'action:save-output')).toBe(false);
   });
 });

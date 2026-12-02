@@ -9,7 +9,8 @@ export type TerminalShortcut =
   | 'search'
   | 'copy'
   | 'paste'
-  | 'broadcast';
+  | 'broadcast'
+  | 'saveOutput';
 
 export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortcut | null => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -32,6 +33,9 @@ export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortc
   if (key === ',' && !event.shiftKey) {
     return 'settings';
   }
+  if (key === 's' && mac && event.metaKey && !event.shiftKey) {
+    return 'saveOutput';
+  }
   if (!event.shiftKey) {
     return null;
   }
@@ -46,6 +50,9 @@ export const matchShortcut = (event: KeyboardEvent, mac = isMac): TerminalShortc
   }
   if (key === 'b' && (mac ? event.metaKey : event.ctrlKey)) {
     return 'broadcast';
+  }
+  if (key === 's' && !mac && event.ctrlKey) {
+    return 'saveOutput';
   }
   return null;
 };

@@ -43,6 +43,7 @@ export type SessionCallbacks = {
   onPrompt: (prompt: SessionPrompt | null) => void;
   messages: () => Messages;
   onInput: (data: string) => void;
+  onOutput: (data: Uint8Array) => void;
 };
 
 export type SshSession = {
@@ -180,7 +181,9 @@ export const createSshSession = (
     const output = new Channel<ArrayBuffer>();
     output.onmessage = (data) => {
       if (sessionId === id) {
-        terminal.write(new Uint8Array(data));
+        const bytes = new Uint8Array(data);
+        terminal.write(bytes);
+        callbacks.onOutput(bytes);
       }
     };
 
