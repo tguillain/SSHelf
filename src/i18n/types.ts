@@ -301,6 +301,13 @@ export type Messages = {
     refuse: string;
     trust: string;
   };
+  questions: {
+    title: (server: string) => string;
+    fromServer: (message: string) => string;
+    untitled: string;
+    cancel: string;
+    submit: string;
+  };
   secret: {
     password: string;
     passphrase: string;

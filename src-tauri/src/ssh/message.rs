@@ -88,6 +88,9 @@ pub enum Message {
         detail: String,
     },
     RemotePortRefused,
+    SecondStep,
+    LoginCancelled,
+    AnswersRejected,
 }
 
 #[cfg(test)]

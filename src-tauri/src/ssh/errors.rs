@@ -15,6 +15,7 @@ pub enum ErrorCode {
     Agent,
     Key,
     Protocol,
+    Cancelled,
 }
 
 #[derive(Debug, Serialize)]

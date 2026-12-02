@@ -14,7 +14,20 @@ pub enum SessionEvent {
         algorithm: String,
         fingerprint: String,
     },
+    AuthPrompt {
+        server: String,
+        name: String,
+        instructions: String,
+        questions: Vec<AuthQuestion>,
+    },
     Closed {
         reason: Message,
     },
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthQuestion {
+    pub text: String,
+    pub echo: bool,
 }

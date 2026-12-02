@@ -20,7 +20,13 @@ export const onOpenSettings = (handler: () => void) => listen('open-settings', h
 export type SessionEvent =
   | { kind: 'progress'; message: BackendMessage }
   | { kind: 'hostKeyPrompt'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'authPrompt'; server: string; name: string; instructions: string; questions: AuthQuestion[] }
   | { kind: 'closed'; reason: BackendMessage };
+
+export type AuthQuestion = {
+  text: string;
+  echo: boolean;
+};
 
 export type ConnectErrorCode =
   | 'passwordRequired'
@@ -32,7 +38,8 @@ export type ConnectErrorCode =
   | 'network'
   | 'agent'
   | 'key'
-  | 'protocol';
+  | 'protocol'
+  | 'cancelled';
 
 export type ConnectError = {
   code: ConnectErrorCode;
@@ -73,6 +80,9 @@ export const sshClose = (sessionId: string) => invoke<void>('ssh_close', { sessi
 
 export const sshAnswerHostKey = (sessionId: string, accept: boolean) =>
   invoke<void>('ssh_answer_host_key', { sessionId, accept });
+
+export const sshAnswerAuthPrompt = (sessionId: string, answers: string[] | null) =>
+  invoke<void>('ssh_answer_auth_prompt', { sessionId, answers });
 
 export type ForwardStatus = {
   tunnelId: string;

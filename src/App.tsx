@@ -20,6 +20,7 @@ import { TerminalPane } from './terminal/TerminalPane';
 import { useFontSize } from './terminal/useFontSize';
 import { isMac } from './ui/platform';
 import { HostKeyPrompt } from './terminal/HostKeyPrompt';
+import { QuestionsPrompt } from './terminal/QuestionsPrompt';
 import { SecretPrompt } from './terminal/SecretPrompt';
 import { TunnelsBadge } from './tunnels/TunnelsBadge';
 import { displayStatus, useTunnels } from './tunnels/useTunnels';
@@ -345,6 +346,16 @@ export const App = () => {
               algorithm={tunnelPrompt.algorithm}
               fingerprint={tunnelPrompt.fingerprint}
               onAnswer={(accept) => tunnels.answerHostKey(promptedConnection.id, accept)}
+            />
+          ) : tunnelPrompt.kind === 'questions' ? (
+            <QuestionsPrompt
+              key={tunnelPrompt.questions.map((question) => question.text).join('\n')}
+              server={tunnelPrompt.server}
+              name={tunnelPrompt.name}
+              instructions={tunnelPrompt.instructions}
+              questions={tunnelPrompt.questions}
+              onSubmit={(answers) => tunnels.answerQuestions(promptedConnection.id, answers)}
+              onCancel={() => tunnels.answerQuestions(promptedConnection.id, null)}
             />
           ) : (
             <SecretPrompt

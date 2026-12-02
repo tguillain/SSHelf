@@ -560,6 +560,7 @@ impl Client {
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
             remote_forwards: Default::default(),
+            pending_answers: Default::default(),
         };
         let secrets: Vec<HopSecret> = secret
             .map(|value| password_for(connection, value))
@@ -828,6 +829,7 @@ async fn authenticated_handle_with(
         pending_host_keys: pending,
         known_hosts: client.known_hosts.clone(),
         remote_forwards: forwards,
+        pending_answers: Default::default(),
     };
     let target = connection(port, AuthMethod::Password, "");
     open_authenticated(context, &[], &target, &[password_for(&target, PASSWORD)])
@@ -1560,11 +1562,12 @@ impl RouteClient {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .push(message),
-                SessionEvent::Closed { .. } => {}
+                SessionEvent::Closed { .. } | SessionEvent::AuthPrompt { .. } => {}
             }),
             pending_host_keys: pending,
             known_hosts: self.known_hosts.clone(),
             remote_forwards: Default::default(),
+            pending_answers: Default::default(),
         };
         establish(
             context,
@@ -1672,5 +1675,262 @@ async fn reports_a_target_the_jump_host_cannot_reach() {
     assert_eq!(error.connection_id.as_deref(), Some("web"));
     assert!(
         matches!(error.message, Message::JumpUnreachable { ref via, port, .. } if via == "bastion" && port == closed_port)
+    );
+}
+
+const CODE: &str = "123456";
+const PIN: &str = "4242";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QuestionMode {
+    KeyThenCode,
+    QuestionsOnly,
+}
+
+#[derive(Clone)]
+struct QuestionServer {
+    mode: QuestionMode,
+    authorized_key: Arc<PublicKey>,
+    stage: u8,
+}
+
+fn methods(kinds: &[russh::MethodKind]) -> Option<russh::MethodSet> {
+    Some(russh::MethodSet::from(kinds))
+}
+
+fn question(text: &'static str, echo: bool) -> (std::borrow::Cow<'static, str>, bool) {
+    (text.into(), echo)
+}
+
+impl server::Handler for QuestionServer {
+    type Error = russh::Error;
+
+    async fn auth_password(&mut self, _user: &str, _password: &str) -> Result<Auth, Self::Error> {
+        Ok(Auth::Reject {
+            proceed_with_methods: methods(&[
+                russh::MethodKind::PublicKey,
+                russh::MethodKind::KeyboardInteractive,
+            ]),
+            partial_success: false,
+        })
+    }
+
+    async fn auth_publickey(
+        &mut self,
+        _user: &str,
+        key: VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
+        if self.mode == QuestionMode::KeyThenCode
+            && key.public_key.key_data() == self.authorized_key.key_data()
+        {
+            return Ok(Auth::Reject {
+                proceed_with_methods: methods(&[russh::MethodKind::KeyboardInteractive]),
+                partial_success: true,
+            });
+        }
+        Ok(Auth::reject())
+    }
+
+    async fn auth_keyboard_interactive<'a>(
+        &'a mut self,
+        _user: &str,
+        _submethods: &str,
+        response: Option<server::Response<'a>>,
+    ) -> Result<Auth, Self::Error> {
+        let answers: Vec<String> = response
+            .map(|response| {
+                response
+                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let stage = self.stage;
+        self.stage += 1;
+        let ask = |prompts| Auth::Partial {
+            name: "".into(),
+            instructions: "One-time code from your authenticator app".into(),
+            prompts,
+        };
+        Ok(match (self.mode, stage) {
+            (QuestionMode::KeyThenCode, 0) => {
+                ask(vec![question("Verification code: ", false)].into())
+            }
+            (QuestionMode::KeyThenCode, 1) if answers == [CODE] => Auth::Accept,
+            (QuestionMode::QuestionsOnly, 0) => ask(vec![question("Password: ", false)].into()),
+            (QuestionMode::QuestionsOnly, 1) if answers == [PASSWORD] => ask(vec![
+                question("Verification code: ", false),
+                question("PIN: ", true),
+            ]
+            .into()),
+            (QuestionMode::QuestionsOnly, 2) if answers == [CODE, PIN] => Auth::Accept,
+            _ => Auth::reject(),
+        })
+    }
+}
+
+async fn start_question_server(mode: QuestionMode) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("port libre");
+    let port = listener.local_addr().expect("adresse locale").port();
+    let config = Arc::new(server::Config {
+        keys: vec![host_key("host_a")],
+        auth_rejection_time: Duration::from_millis(5),
+        auth_rejection_time_initial: Some(Duration::ZERO),
+        ..Default::default()
+    });
+    let handler = QuestionServer {
+        mode,
+        authorized_key: Arc::new(
+            load_public_key(fixture("client_plain.pub")).expect("clé publique"),
+        ),
+        stage: 0,
+    };
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let config = config.clone();
+            let handler = handler.clone();
+            tokio::spawn(async move {
+                if let Ok(running) = server::run_stream(config, stream, handler).await {
+                    let _ = running.await;
+                }
+            });
+        }
+    });
+    port
+}
+
+type AskedQuestions = Vec<Vec<(String, bool)>>;
+
+/// Logs in, answering each question round with the next entry of `answers`
+/// (`None` cancels), and returns what the server asked.
+async fn log_in_answering(
+    target: &Connection,
+    secrets: &[HopSecret],
+    answers: Vec<Option<Vec<String>>>,
+) -> (Result<(), ConnectError>, AskedQuestions) {
+    let client = Client::new();
+    let pending_keys: PendingHostKeys = Arc::default();
+    let pending_answers: super::handler::PendingAnswers = Arc::default();
+    let keys = pending_keys.clone();
+    let replies = pending_answers.clone();
+    let asked: Arc<Mutex<AskedQuestions>> = Arc::default();
+    let recorded = asked.clone();
+    let queue = Arc::new(Mutex::new(std::collections::VecDeque::from(answers)));
+    let context = ConnectContext {
+        session_id: "questions".into(),
+        events: Arc::new(move |event| match event {
+            SessionEvent::HostKeyPrompt { .. } => {
+                if let Some(sender) = keys
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove("questions")
+                {
+                    let _ = sender.send(true);
+                }
+            }
+            SessionEvent::AuthPrompt { questions, .. } => {
+                recorded
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(questions.into_iter().map(|q| (q.text, q.echo)).collect());
+                let reply = queue
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .pop_front()
+                    .flatten();
+                if let Some(sender) = replies
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove("questions")
+                {
+                    let _ = sender.send(reply);
+                }
+            }
+            SessionEvent::Progress { .. } | SessionEvent::Closed { .. } => {}
+        }),
+        pending_host_keys: pending_keys,
+        known_hosts: client.known_hosts.clone(),
+        remote_forwards: Default::default(),
+        pending_answers,
+    };
+    let result = open_authenticated(context, &[], target, secrets)
+        .await
+        .map(|_| ());
+    let asked = asked.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    (result, asked)
+}
+
+fn answers(values: &[&str]) -> Option<Vec<String>> {
+    Some(values.iter().map(|value| (*value).to_string()).collect())
+}
+
+#[tokio::test]
+async fn key_login_asks_for_the_second_factor() {
+    let port = start_question_server(QuestionMode::KeyThenCode).await;
+    let target = connection(port, AuthMethod::Key, &key_path("client_plain"));
+
+    let (result, asked) = log_in_answering(&target, &[], vec![answers(&[CODE])]).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(
+        asked,
+        vec![vec![("Verification code: ".to_string(), false)]]
+    );
+}
+
+#[tokio::test]
+async fn wrong_second_factor_is_reported() {
+    let port = start_question_server(QuestionMode::KeyThenCode).await;
+    let target = connection(port, AuthMethod::Key, &key_path("client_plain"));
+
+    let (result, _) = log_in_answering(&target, &[], vec![answers(&["000000"])]).await;
+    let error = result.expect_err("un code faux doit être refusé");
+    assert_eq!(error.code, ErrorCode::AuthFailed);
+    assert_eq!(error.message, Message::AnswersRejected);
+}
+
+#[tokio::test]
+async fn cancelling_the_questions_stops_the_login() {
+    let port = start_question_server(QuestionMode::KeyThenCode).await;
+    let target = connection(port, AuthMethod::Key, &key_path("client_plain"));
+
+    let (result, _) = log_in_answering(&target, &[], vec![None]).await;
+    let error = result.expect_err("annuler doit arrêter la connexion");
+    assert_eq!(error.code, ErrorCode::Cancelled);
+}
+
+#[tokio::test]
+async fn saved_password_answers_the_password_question_then_the_rest_is_asked() {
+    let port = start_question_server(QuestionMode::QuestionsOnly).await;
+    let target = connection(port, AuthMethod::Password, "");
+
+    let (result, asked) = log_in_answering(
+        &target,
+        &[password_for(&target, PASSWORD)],
+        vec![answers(&[CODE, PIN])],
+    )
+    .await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(
+        asked,
+        vec![vec![
+            ("Verification code: ".to_string(), false),
+            ("PIN: ".to_string(), true),
+        ]],
+        "the password must not be asked again, and both questions come together"
+    );
+}
+
+#[tokio::test]
+async fn wrong_password_through_questions_asks_for_the_password_again() {
+    let port = start_question_server(QuestionMode::QuestionsOnly).await;
+    let target = connection(port, AuthMethod::Password, "");
+
+    let (result, asked) =
+        log_in_answering(&target, &[password_for(&target, "mauvais")], vec![]).await;
+    let error = result.expect_err("un mauvais mot de passe doit être refusé");
+    assert_eq!(error.code, ErrorCode::PasswordRequired);
+    assert_eq!(error.message, Message::PasswordRejected);
+    assert!(
+        asked.is_empty(),
+        "nothing should have been asked: {asked:?}"
     );
 }

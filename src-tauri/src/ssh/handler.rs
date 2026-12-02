@@ -17,6 +17,8 @@ const HOST_KEY_PROMPT_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub type PendingHostKeys = Arc<Mutex<HashMap<String, oneshot::Sender<bool>>>>;
 
+pub type PendingAnswers = Arc<Mutex<HashMap<String, oneshot::Sender<Option<Vec<String>>>>>>;
+
 pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
 
 pub type RemoteForwards = Arc<Mutex<HashMap<u32, (String, u16)>>>;

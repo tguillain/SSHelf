@@ -1,12 +1,14 @@
 import { Channel } from '@tauri-apps/api/core';
 import type { Terminal } from '@xterm/xterm';
 import {
+  sshAnswerAuthPrompt,
   sshAnswerHostKey,
   sshClose,
   sshConnect,
   sshResize,
   sshWrite,
   toConnectError,
+  type AuthQuestion,
   type HopSecret,
   type SessionEvent,
 } from '../backend';
@@ -32,7 +34,8 @@ export type SecretKind = 'password' | 'passphrase';
 
 export type SessionPrompt =
   | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string }
-  | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage; connectionId: string };
+  | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage; connectionId: string }
+  | { kind: 'questions'; server: string; name: string; instructions: string; questions: AuthQuestion[] };
 
 export type SessionCallbacks = {
   currentRoute: () => RouteResult;
@@ -43,6 +46,7 @@ export type SessionCallbacks = {
 
 export type SshSession = {
   answerHostKey: (accept: boolean) => void;
+  answerQuestions: (answers: string[] | null) => void;
   submitSecret: (secret: string, remember: boolean) => void;
   cancelPrompt: () => void;
   dispose: () => void;
@@ -59,6 +63,7 @@ export const createSshSession = (
   let phase: Phase = 'connecting';
   let sessionId: string | null = null;
   let isAwaitingHostKey = false;
+  let isAwaitingAnswers = false;
   let secrets: HopSecret[] = [];
   let pendingSecretFor: string | null = null;
   let retryAttempt: number | null = null;
@@ -143,6 +148,15 @@ export const createSshSession = (
       }
       if (event.kind === 'progress') {
         terminal.write(`${blue('→')} ${describe(event.message)}${NEWLINE}`);
+      } else if (event.kind === 'authPrompt') {
+        isAwaitingAnswers = true;
+        callbacks.onPrompt({
+          kind: 'questions',
+          server: event.server,
+          name: event.name,
+          instructions: event.instructions,
+          questions: event.questions,
+        });
       } else if (event.kind === 'hostKeyPrompt') {
         isAwaitingHostKey = true;
         callbacks.onPrompt({
@@ -200,8 +214,14 @@ export const createSshSession = (
         return;
       }
       isAwaitingHostKey = false;
+      isAwaitingAnswers = false;
       callbacks.onPrompt(null);
       const error = toConnectError(raw);
+      if (error.code === 'cancelled') {
+        retryAttempt = null;
+        showClosed(describe(error.message), yellow);
+        return;
+      }
       if (error.code === 'passwordRequired' || error.code === 'passphraseRequired') {
         sessionId = null;
         pendingSecretFor = error.connectionId ?? currentConnection().id;
@@ -259,6 +279,13 @@ export const createSshSession = (
         void sshAnswerHostKey(sessionId, accept);
       }
     },
+    answerQuestions: (answers) => {
+      callbacks.onPrompt(null);
+      if (sessionId && isAwaitingAnswers) {
+        isAwaitingAnswers = false;
+        void sshAnswerAuthPrompt(sessionId, answers);
+      }
+    },
     submitSecret: (secret, remember) => {
       callbacks.onPrompt(null);
       secrets = withSecret(secrets, {
@@ -277,6 +304,7 @@ export const createSshSession = (
     dispose: () => {
       const id = sessionId;
       const wasAwaitingHostKey = isAwaitingHostKey;
+      const wasAwaitingAnswers = isAwaitingAnswers;
       phase = 'disposed';
       sessionId = null;
       clearRetryTimer();
@@ -285,6 +313,8 @@ export const createSshSession = (
       resizeSubscription.dispose();
       if (id && wasAwaitingHostKey) {
         void sshAnswerHostKey(id, false);
+      } else if (id && wasAwaitingAnswers) {
+        void sshAnswerAuthPrompt(id, null);
       } else if (id) {
         void sshClose(id);
       }

@@ -37,6 +37,9 @@ export type BackendMessageParams = {
   tunnelsStopped: NoParams;
   portUnavailable: { detail: string };
   remotePortRefused: NoParams;
+  secondStep: NoParams;
+  loginCancelled: NoParams;
+  answersRejected: NoParams;
 };
 
 export type BackendMessageKey = keyof BackendMessageParams;

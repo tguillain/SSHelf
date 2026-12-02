@@ -276,6 +276,7 @@ pub async fn tunnel_start(
         session_id: host_key_session_id(&connection_id),
         events: sink,
         pending_host_keys: ssh.pending_host_keys(),
+        pending_answers: ssh.pending_answers(),
         known_hosts: default_known_hosts(),
         remote_forwards: remote_forwards.clone(),
     };
