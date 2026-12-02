@@ -43,6 +43,7 @@ SSHelf puts all of that on a shelf.
   type a few letters to connect to a server, switch tabs, start tunnels, send a snippet, open the
   Files panel or the settings, without touching the mouse.
 - **Import from `~/.ssh/config`**: bring your existing hosts in with one click, `ProxyJump` included.
+  `LocalForward`, `RemoteForward` and `DynamicForward` lines become SSHelf tunnels.
 - **Jump hosts**: reach servers behind a bastion. Pick any saved server under *Connect through*;
   chains of several hops work too, and terminals, tunnels and files all follow the same route.
 - **Edit or duplicate** a saved connection: perfect for `web-01`, `web-02`, `web-03`…

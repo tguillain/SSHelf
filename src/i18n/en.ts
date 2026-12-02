@@ -8,6 +8,11 @@ export const en: Messages = {
     importNoHosts: 'No hosts found in ~/.ssh/config',
     importAllPresent: 'All hosts are already here',
     imported: (count) => `${countOf(count, 'host')} imported`,
+    importedWithTunnels: (hosts, tunnels) => `${countOf(hosts, 'host')} imported, with ${countOf(tunnels, 'tunnel')}`,
+    importMadeLocal: (count) =>
+      `${countOf(count, 'tunnel')} asked to listen beyond this computer, set to 127.0.0.1 only`,
+    importSkippedForwards: (count) =>
+      `${count} forward ${count === 1 ? 'line' : 'lines'} skipped (Unix socket, server-side SOCKS or a port used twice)`,
     importFailed: (detail) => `Import failed: ${detail}`,
   },
   titleBar: {

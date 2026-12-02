@@ -33,4 +33,14 @@ export type ImportedHost = {
   port: number | null;
   identityFile: string | null;
   proxyJump: string | null;
+  forwards: ImportedForward[];
+  skippedForwards: number;
+};
+
+export type ImportedForward = {
+  kind: TunnelKind;
+  listenPort: number;
+  host: string;
+  port: number;
+  askedPublic: boolean;
 };
