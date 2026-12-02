@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from './backend';
-import { importHosts } from './connections/fromImportedHost';
+import { importHosts, summarizeImport } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
 import { resolveRoute } from './connections/route';
 import { useConnections } from './connections/useConnections';
@@ -142,8 +142,22 @@ export const App = () => {
         setImportMessage(messages.app.importNoHosts);
         return;
       }
-      const added = mergeConnections(importHosts(hosts, connections));
-      setImportMessage(added === 0 ? messages.app.importAllPresent : messages.app.imported(added));
+      const fresh = importHosts(hosts, connections);
+      const added = mergeConnections(fresh);
+      if (added === 0) {
+        setImportMessage(messages.app.importAllPresent);
+        return;
+      }
+      const summary = summarizeImport(hosts, fresh);
+      setImportMessage(
+        [
+          summary.tunnels > 0 ? messages.app.importedWithTunnels(added, summary.tunnels) : messages.app.imported(added),
+          summary.madeLocal > 0 ? messages.app.importMadeLocal(summary.madeLocal) : null,
+          summary.skippedForwards > 0 ? messages.app.importSkippedForwards(summary.skippedForwards) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      );
     } catch (error) {
       setImportMessage(messages.app.importFailed(String(error)));
     }

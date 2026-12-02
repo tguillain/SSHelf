@@ -8,6 +8,12 @@ export const fr: Messages = {
     importNoHosts: 'Aucun hôte trouvé dans ~/.ssh/config',
     importAllPresent: 'Tous les hôtes sont déjà présents',
     imported: (count) => `${count} ${plural(count, 'hôte')} ${plural(count, 'importé')}`,
+    importedWithTunnels: (hosts, tunnels) =>
+      `${hosts} ${plural(hosts, 'hôte')} ${plural(hosts, 'importé')}, avec ${tunnels} ${plural(tunnels, 'tunnel')}`,
+    importMadeLocal: (count) =>
+      `${count} ${plural(count, 'tunnel')} ${count === 1 ? 'demandait' : 'demandaient'} à écouter au-delà de cet ordinateur, ${count === 1 ? 'limité' : 'limités'} à 127.0.0.1`,
+    importSkippedForwards: (count) =>
+      `${count} ${plural(count, 'redirection')} ${plural(count, 'ignorée')} (socket Unix, SOCKS côté serveur ou port en double)`,
     importFailed: (detail) => `Import impossible : ${detail}`,
   },
   titleBar: {

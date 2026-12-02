@@ -12,6 +12,9 @@ export type Messages = {
     importNoHosts: string;
     importAllPresent: string;
     imported: (count: number) => string;
+    importedWithTunnels: (hosts: number, tunnels: number) => string;
+    importMadeLocal: (count: number) => string;
+    importSkippedForwards: (count: number) => string;
     importFailed: (detail: string) => string;
   };
   titleBar: {
