@@ -19,7 +19,7 @@ import type { Writer } from '../broadcast/useBroadcast';
 import { RecordingBar } from '../output/RecordingBar';
 import { useOutputCapture } from '../output/useOutputCapture';
 import { Icon } from '../ui/Icon';
-import { copySelection, pasteInto } from './clipboard';
+import { acceptRemoteCopies, copySelection, pasteInto } from './clipboard';
 import { HostKeyPrompt } from './HostKeyPrompt';
 import { QuestionsPrompt } from './QuestionsPrompt';
 import { SecretPrompt } from './SecretPrompt';
@@ -168,6 +168,7 @@ export const TerminalPane = ({
       cursorBlink: true,
       cursorStyle: 'block',
       scrollback: 10000,
+      macOptionClickForcesSelection: true,
       theme: TERMINAL_THEMES[themeRef.current],
     });
     const fit = new FitAddon();
@@ -175,6 +176,7 @@ export const TerminalPane = ({
     terminal.loadAddon(fit);
     terminal.loadAddon(search);
     terminal.loadAddon(new WebLinksAddon(openLink));
+    acceptRemoteCopies(terminal);
     terminal.open(container);
     try {
       const webgl = new WebglAddon();
