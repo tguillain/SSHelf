@@ -8,7 +8,6 @@ export type Locale = 'fr' | 'en';
 
 export type Messages = {
   app: {
-    noSession: string;
     importNoHosts: string;
     importAllPresent: string;
     imported: (count: number) => string;
@@ -25,13 +24,18 @@ export type Messages = {
   tabs: {
     label: string;
     close: (name: string) => string;
-    newConnection: string;
-    split: string;
+    newTab: string;
+    newTabPrompt: string;
+  };
+  toolbar: {
     files: string;
+    split: string;
+    edit: string;
+    more: string;
+    palette: string;
+    blocked: string;
   };
   empty: {
-    noOpenSession: string;
-    noOpenSessionHint: string;
     welcome: string;
     welcomeHint: string;
     addServer: string;
@@ -39,7 +43,6 @@ export type Messages = {
   };
   status: {
     states: Record<SessionStatus, string>;
-    noActiveSession: string;
     saveFailed: (detail: string) => string;
     savedServers: (count: number) => string;
     switchLanguage: string;
@@ -59,6 +62,7 @@ export type Messages = {
     fontSizeIncrease: string;
     fontSizeReset: string;
     fontSizeHelp: (zoomIn: string, zoomOut: string) => string;
+    terminalInfo: string;
     clipboard: string;
     copyOnSelect: string;
     copyOnSelectHelp: string;
@@ -98,6 +102,10 @@ export type Messages = {
     };
   };
   sidebar: {
+    label: string;
+    add: string;
+    hide: string;
+    show: string;
     searchLabel: string;
     searchPlaceholder: string;
     newConnection: string;
@@ -110,20 +118,34 @@ export type Messages = {
     via: (name: string) => string;
     states: Record<SessionStatus, string>;
     connectTo: (address: string, modifier: string) => string;
-    delete: (name: string) => string;
-    confirmDelete: (name: string) => string;
-    deleteTitle: string;
-    clickAgainToDelete: string;
-    deleteQuestion: string;
-    edit: (name: string) => string;
-    editTitle: string;
-    duplicate: (name: string) => string;
-    duplicateTitle: string;
+    actions: (name: string) => string;
+    connect: string;
+    newSession: string;
+    clickHint: (modifier: string) => string;
+    startTunnels: string;
+    stopTunnels: string;
+    edit: string;
+    duplicate: string;
+    delete: string;
+    confirmTitle: (name: string) => string;
+    confirmText: string;
+    confirmDelete: string;
     copyName: (name: string) => string;
-    newSession: (name: string) => string;
-    newSessionTitle: (modifier: string) => string;
     tunnels: (name: string) => string;
     tunnelStates: Record<'off' | 'connecting' | 'reconnecting' | 'on' | 'failed', string>;
+  };
+  detail: {
+    connect: string;
+  };
+  hostKeyChanged: {
+    title: (host: string) => string;
+    text: string;
+    received: string;
+    known: string;
+    knownEntry: (line: number | null) => string;
+    copy: string;
+    retry: string;
+    closeTab: string;
   };
   files: {
     title: string;
@@ -157,7 +179,6 @@ export type Messages = {
     clearFinished: string;
     cancelTransfer: (name: string) => string;
     showInFolder: string;
-    transferDone: string;
     transferCancelled: string;
     transferFailed: (detail: string) => string;
     uploadFolder: string;
@@ -191,6 +212,8 @@ export type Messages = {
     keepEditing: string;
     bigFile: (name: string, size: string) => string;
     openAnyway: string;
+    more: string;
+    rowMore: string;
   };
   palette: {
     label: string;
@@ -248,6 +271,7 @@ export type Messages = {
     via: (name: string, target: string) => string;
     reconnecting: string;
     reconnectAttempt: (attempt: number, total: number) => string;
+    active: (count: number) => string;
   };
   environments: Record<Environment, { name: string; badge: string }>;
   auth: {
@@ -280,10 +304,6 @@ export type Messages = {
     jumpHelp: (name: string) => string;
     tunnels: string;
     tunnelsHelp: string;
-    tunnelType: string;
-    tunnelListen: string;
-    tunnelDestination: string;
-    tunnelTargetPort: string;
     tunnelKinds: Record<TunnelKind, string>;
     tunnelTypeLabel: (index: number) => string;
     tunnelListenLabel: (index: number, side: PortSide) => string;
@@ -297,9 +317,9 @@ export type Messages = {
     cancel: string;
     save: string;
     update: string;
+    productionHint: string;
   };
   terminal: {
-    productionWarning: string;
     retryHint: string;
     cancelled: string;
     reconnectingIn: (seconds: number, attempt: number, total: number) => string;

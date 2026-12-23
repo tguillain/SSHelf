@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS: Settings = {
   copyOnSelect: true,
   rightClickPaste: true,
   editorApp: '',
+  isSidebarHidden: false,
 };
 
 const isThemePreference = (value: unknown): value is ThemePreference =>
@@ -21,12 +22,13 @@ const readStoredSettings = (): Settings => {
     if (typeof stored !== 'object' || stored === null) {
       return DEFAULT_SETTINGS;
     }
-    const { theme, copyOnSelect, rightClickPaste, editorApp } = stored as Record<string, unknown>;
+    const { theme, copyOnSelect, rightClickPaste, editorApp, isSidebarHidden } = stored as Record<string, unknown>;
     return {
       theme: isThemePreference(theme) ? theme : DEFAULT_SETTINGS.theme,
       copyOnSelect: typeof copyOnSelect === 'boolean' ? copyOnSelect : DEFAULT_SETTINGS.copyOnSelect,
       rightClickPaste: typeof rightClickPaste === 'boolean' ? rightClickPaste : DEFAULT_SETTINGS.rightClickPaste,
       editorApp: typeof editorApp === 'string' ? editorApp : DEFAULT_SETTINGS.editorApp,
+      isSidebarHidden: typeof isSidebarHidden === 'boolean' ? isSidebarHidden : DEFAULT_SETTINGS.isSidebarHidden,
     };
   } catch {
     return DEFAULT_SETTINGS;

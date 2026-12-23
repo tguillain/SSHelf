@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from './backend';
 import { importHosts, summarizeImport } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
+import { describeAuth, formatAddress } from './connections/environments';
 import { resolveRoute } from './connections/route';
 import { useConnections } from './connections/useConnections';
 import { formatBackendMessage } from './i18n/backendMessage';
@@ -9,12 +10,19 @@ import { useI18n } from './i18n/useI18n';
 import { ConnectionDialog, type DialogMode } from './dialogs/ConnectionDialog';
 import { SettingsDialog } from './dialogs/SettingsDialog';
 import { EmptyState } from './layout/EmptyState';
-import { StatusBar } from './layout/StatusBar';
+import { Notices, type Notice } from './layout/Notices';
+import { ServerDetail } from './layout/ServerDetail';
 import { TabBar } from './layout/TabBar';
-import { TitleBar } from './layout/TitleBar';
+import { Toolbar } from './layout/Toolbar';
 import { sessionLabel } from './sessions/sessionLabel';
 import { useSessions } from './sessions/useSessions';
 import { Sidebar } from './sidebar/Sidebar';
+import { connectionMenu } from './sidebar/connectionMenu';
+import { identityOf } from './ui/identity';
+import { raiseLayer } from './ui/layerDom';
+import { Overlay } from './ui/Overlay';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { anchorBelow, Menu, type MenuAnchor } from './ui/Menu';
 import { matchShortcut } from './terminal/shortcuts';
 import { TerminalPane, type OutputRequest } from './terminal/TerminalPane';
 import { useFontSize } from './terminal/useFontSize';
@@ -31,9 +39,7 @@ import { useSettings } from './settings/useSettings';
 import type { SnippetRequest } from './snippets/types';
 import { useSnippets } from './snippets/useSnippets';
 import { useBroadcast } from './broadcast/useBroadcast';
-import type { BroadcastInfo } from './broadcast/BroadcastBanner';
-
-const RECENT_COUNT = 3;
+import type { BroadcastInfo } from './broadcast/BroadcastStatus';
 
 type DialogState = {
   mode: DialogMode;
@@ -43,7 +49,7 @@ type DialogState = {
 const isInsideTerminal = (target: EventTarget | null) => target instanceof Element && target.closest('.xterm') !== null;
 
 export const App = () => {
-  const { connections, storageError, addConnection, updateConnection, removeConnection, mergeConnections } =
+  const { connections, loadState, storageError, addConnection, updateConnection, removeConnection, mergeConnections } =
     useConnections();
   const sessions = useSessions();
   const { locale, messages, setLocale } = useI18n();
@@ -67,6 +73,12 @@ export const App = () => {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [privateKeys, setPrivateKeys] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ connectionId: string | null; anchor: MenuAnchor } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isTabPickerOpen, setTabPickerOpen] = useState(false);
+  const [blockedIds, setBlockedIds] = useState<ReadonlySet<string>>(new Set());
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const connectionsById = useMemo(
     () => new Map(connections.map((connection) => [connection.id, connection])),
@@ -81,7 +93,10 @@ export const App = () => {
   }, [locale]);
 
   useEffect(() => {
-    const unlisten = onOpenSettings(() => setSettingsOpen(true));
+    const unlisten = onOpenSettings(() => {
+      setSettingsOpen(true);
+      raiseLayer('settings');
+    });
     return () => {
       void unlisten.then((stop) => stop()).catch(() => undefined);
     };
@@ -98,7 +113,10 @@ export const App = () => {
       const shortcut = matchShortcut(event);
       if (shortcut === 'palette') {
         event.preventDefault();
-        setPaletteOpen((isOpen) => !isOpen);
+        // An open palette hidden behind another sheet comes forward instead of closing.
+        if (!raiseLayer('palette')) {
+          setPaletteOpen((isOpen) => !isOpen);
+        }
         return;
       }
       if (
@@ -110,7 +128,9 @@ export const App = () => {
         !isInsideTerminal(event.target)
       ) {
         event.preventDefault();
-        searchRef.current?.focus();
+        // The search field lives in the sidebar: show it again first.
+        updateSettings({ isSidebarHidden: false });
+        requestAnimationFrame(() => searchRef.current?.focus());
         return;
       }
       if (shortcut === 'saveOutput') {
@@ -125,7 +145,9 @@ export const App = () => {
       }
       if (shortcut === 'settings') {
         event.preventDefault();
-        setSettingsView((view) => (view === 'closed' ? 'open' : 'closed'));
+        if (!raiseLayer('settings')) {
+          setSettingsView((view) => (view === 'closed' ? 'open' : 'closed'));
+        }
         return;
       }
       if (shortcut === 'zoomIn' || shortcut === 'zoomOut' || shortcut === 'zoomReset') {
@@ -171,11 +193,25 @@ export const App = () => {
     }
   };
 
-  const openCreateDialog = () => setDialog({ mode: 'create', initial: null });
+  const openServer = (connectionId: string) => {
+    setSelectedId(connectionId);
+    sessions.open(connectionId);
+  };
+
+  const openServerInNewTab = (connectionId: string) => {
+    setSelectedId(connectionId);
+    sessions.openNew(connectionId);
+  };
+
+  // A form being filled in is never replaced, whatever opens another one from in front of it.
+  const openDialog = (next: DialogState) => setDialog((current) => current ?? next);
+
+  const openCreateDialog = () => openDialog({ mode: 'create', initial: null });
 
   const handleSave = (connection: Connection) => {
     const mode = dialog?.mode;
     setDialog(null);
+    setSelectedId(connection.id);
     if (mode === 'edit') {
       updateConnection(connection);
       return;
@@ -184,10 +220,13 @@ export const App = () => {
     sessions.open(connection.id);
   };
 
-  const handleEdit = (connection: Connection) => setDialog({ mode: 'edit', initial: connection });
+  const handleEdit = (connection: Connection) => {
+    setSelectedId(connection.id);
+    openDialog({ mode: 'edit', initial: connection });
+  };
 
   const handleDuplicate = (connection: Connection) =>
-    setDialog({ mode: 'create', initial: { ...connection, name: messages.connectionRow.copyName(connection.name) } });
+    openDialog({ mode: 'create', initial: { ...connection, name: messages.connectionRow.copyName(connection.name) } });
 
   const setFilesOpen = (sessionId: string, isOpen: boolean) =>
     setFilesOpenIds((current) => {
@@ -231,6 +270,20 @@ export const App = () => {
     }
   };
   requestOutputRef.current = (kind) => requestOutput(kind);
+
+  const setBlocked = (sessionId: string, isBlocked: boolean) =>
+    setBlockedIds((current) => {
+      if (current.has(sessionId) === isBlocked) {
+        return current;
+      }
+      const next = new Set(current);
+      if (isBlocked) {
+        next.add(sessionId);
+      } else {
+        next.delete(sessionId);
+      }
+      return next;
+    });
 
   const setRecording = (sessionId: string, isRecording: boolean) =>
     setRecordingIds((current) => {
@@ -282,11 +335,13 @@ export const App = () => {
         isBroadcasting: broadcast.isOn,
         isRecording: activeSessionId !== null && recordingIds.has(activeSessionId),
         saveOutputShortcut: isMac ? '⌘S' : 'Ctrl+Shift+S',
+        isSidebarHidden: settings.isSidebarHidden,
         canSendSnippets: sessions.activeSession?.status === 'connected',
         messages,
         actions: {
-          openServer: sessions.open,
-          openServerInNewTab: sessions.openNew,
+          openServer,
+          openServerInNewTab,
+          toggleSidebar: () => updateSettings({ isSidebarHidden: !settings.isSidebarHidden }),
           toggleTunnels: handleToggleTunnels,
           editServer: handleEdit,
           duplicateServer: handleDuplicate,
@@ -319,10 +374,6 @@ export const App = () => {
       })
     : [];
 
-  const promptedTunnel = Object.entries(tunnels.runs).find(([, run]) => run.prompt !== null);
-  const promptedConnection = promptedTunnel ? connectionsById.get(promptedTunnel[0]) ?? null : null;
-  const tunnelPrompt = promptedTunnel?.[1].prompt ?? null;
-
   const handleDelete = (connectionId: string) => {
     if (tunnels.runs[connectionId]) {
       tunnels.stop(connectionId);
@@ -333,107 +384,249 @@ export const App = () => {
 
   const activeSession = sessions.activeSession;
   const activeConnection = activeSession ? connectionsById.get(activeSession.connectionId) ?? null : null;
-  const activeStatus = activeSession?.status ?? null;
+  const hasSessions = sessions.sessions.length > 0;
+  const selectedConnection = (selectedId ? connectionsById.get(selectedId) : undefined) ?? connections[0] ?? null;
+  const selectedRun = selectedConnection ? tunnels.runs[selectedConnection.id] : undefined;
+  const highlightedId = activeConnection?.id ?? selectedConnection?.id ?? null;
+  const isActiveBlocked = activeSession !== null && blockedIds.has(activeSession.id);
+  const isProduction = activeConnection?.environment === 'prod';
+
+  // Sessions of a server that is being looked at keep its row selected once they are closed.
+  const activeConnectionId = activeConnection?.id ?? null;
+  useEffect(() => {
+    if (activeConnectionId) {
+      setSelectedId(activeConnectionId);
+    }
+  }, [activeConnectionId]);
+
+  // The toolbar list only shows what the server page does not already say about tunnels.
+  const hasOtherTunnels = Object.entries(tunnels.runs).some(
+    ([connectionId, run]) =>
+      hasSessions || connectionId !== selectedConnection?.id || run.status === 'failed' || run.reconnectAttempt !== null,
+  );
+
+  const title = (() => {
+    if (!activeConnection || !activeSession) {
+      return null;
+    }
+    const state = isActiveBlocked
+      ? messages.toolbar.blocked
+      : activeSession.status === 'connected'
+        ? null
+        : messages.status.states[activeSession.status];
+    const environment = messages.environments[activeConnection.environment].name;
+    const details = [
+      messages.status.states[activeSession.status],
+      `${activeConnection.user}@${activeConnection.host}:${activeConnection.port}`,
+      describeAuth(activeConnection, messages),
+    ].join(' · ');
+    return (
+      <>
+        <h1>{sessionLabel(activeConnection, activeSession)}</h1>
+        <div title={details}>
+          <span className={isProduction ? 'toolbar__environment' : undefined}>{environment}</span>
+          {isActiveBlocked ? null : ` · ${formatAddress(activeConnection)}`}
+          {state && ` · ${state}`}
+        </div>
+      </>
+    );
+  })();
+
+  const menuConnection = menu?.connectionId ? connectionsById.get(menu.connectionId) ?? null : null;
+  const deletingConnection = deletingId ? connectionsById.get(deletingId) ?? null : null;
+  const menuItems = !menu
+    ? []
+    : menu.connectionId === null
+      ? [
+          { kind: 'action' as const, label: messages.sidebar.newConnection, onSelect: openCreateDialog },
+          { kind: 'action' as const, label: messages.sidebar.importConfig, onSelect: () => void handleImport() },
+        ]
+      : menuConnection
+        ? connectionMenu({
+            connection: menuConnection,
+            tunnelStatus: displayStatus(tunnels.runs[menuConnection.id]),
+            messages,
+            onOpen: () => openServer(menuConnection.id),
+            onOpenNew: () => openServerInNewTab(menuConnection.id),
+            onToggleTunnels: () => handleToggleTunnels(menuConnection),
+            onEdit: () => handleEdit(menuConnection),
+            onDuplicate: () => handleDuplicate(menuConnection),
+            onDelete: () => setDeletingId(menuConnection.id),
+          })
+        : [];
+
+  const notices: Notice[] = [
+    ...(storageError ? [{ id: 'storage', isError: true, message: messages.status.saveFailed(storageError) }] : []),
+    ...(importMessage ? [{ id: 'import', message: importMessage, onDismiss: () => setImportMessage(null) }] : []),
+  ];
+
+  const openTabPicker = () => (connections.length > 0 ? setTabPickerOpen(true) : openCreateDialog());
 
   return (
-    <div className="app">
-      <TitleBar subtitle={activeConnection ? `${activeConnection.user}@${activeConnection.name}` : messages.app.noSession} />
-      <div className="app__body">
+    <div className="app" data-tone={isProduction ? 'production' : undefined}>
+      {!settings.isSidebarHidden && (
         <Sidebar
           connections={connections}
-          activeConnectionId={activeSession?.connectionId ?? null}
+          selectedId={highlightedId}
+          menuId={menu?.connectionId ?? null}
           searchRef={searchRef}
-          statusOf={sessions.statusOfConnection}
+          statusOf={(connectionId) =>
+            sessions.statusOfConnection(connectionId) === null ||
+            sessions.sessions.every((session) => session.connectionId !== connectionId || blockedIds.has(session.id))
+              ? null
+              : sessions.statusOfConnection(connectionId)
+          }
           tunnelStatusOf={(connectionId) => displayStatus(tunnels.runs[connectionId])}
-          importMessage={importMessage}
-          onOpen={sessions.open}
-          onOpenNew={sessions.openNew}
-          onDelete={handleDelete}
-          onEdit={handleEdit}
-          onDuplicate={handleDuplicate}
-          onToggleTunnels={handleToggleTunnels}
-          onNew={openCreateDialog}
-          onImport={handleImport}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpen={openServer}
+          onOpenNew={openServerInNewTab}
+          onMenu={(connectionId, anchor) => setMenu({ connectionId, anchor })}
+          onAdd={(anchor) => setMenu({ connectionId: null, anchor })}
+          onHide={() => updateSettings({ isSidebarHidden: true })}
         />
-        <main className="workspace">
-          <TabBar
-            sessions={sessions.sessions}
-            connectionsById={connectionsById}
-            activeId={sessions.activeId}
-            isSplitRequested={sessions.isSplitRequested}
-            onSelect={sessions.focus}
-            onClose={sessions.close}
-            onNew={openCreateDialog}
-            onToggleSplit={sessions.toggleSplit}
-            isFilesOpen={sessions.activeId !== null && filesOpenIds.has(sessions.activeId)}
-            onToggleFiles={() =>
-              sessions.activeId && setFilesOpen(sessions.activeId, !filesOpenIds.has(sessions.activeId))
+      )}
+      <main className={`workspace${hasSessions ? ' workspace--sessions' : ''}`}>
+        <div className="chrome">
+          <Toolbar
+            title={title}
+            isSidebarHidden={settings.isSidebarHidden}
+            onShowSidebar={() => updateSettings({ isSidebarHidden: false })}
+            sessionActions={
+              hasSessions
+                ? {
+                    isFilesOpen: activeSessionId !== null && filesOpenIds.has(activeSessionId),
+                    canShowFiles: activeSessionId !== null && !isActiveBlocked,
+                    onToggleFiles: () =>
+                      activeSessionId && setFilesOpen(activeSessionId, !filesOpenIds.has(activeSessionId)),
+                    isSplit: sessions.isSplitRequested,
+                    canSplit: sessions.sessions.length > 1,
+                    onToggleSplit: sessions.toggleSplit,
+                    isBroadcasting: broadcast.isOn,
+                    canBroadcast: broadcast.isOn || sessions.sessions.length > 1,
+                    onToggleBroadcast: toggleBroadcast,
+                  }
+                : null
             }
-            broadcastReceivers={broadcastReceivers}
-            onToggleBroadcast={toggleBroadcast}
-            onToggleBroadcastTab={broadcast.toggleTab}
-            recordingIds={recordingIds}
-          />
-          {sessions.sessions.length > 0 ? (
-            <div className="workspace__panes">
-              {sessions.sessions.map((session) => {
-                const connection = connectionsById.get(session.connectionId);
-                if (!connection) {
-                  return null;
-                }
-                return (
-                  <TerminalPane
-                    key={session.id}
-                    connection={connection}
-                    route={resolveRoute(connection, connectionsById)}
-                    label={sessionLabel(connection, session)}
-                    fontSize={fontSize}
-                    onStatusChange={(status) => sessions.setStatus(session.id, status)}
-                    isVisible={sessions.visibleIds.includes(session.id)}
-                    isFocused={session.id === sessions.activeId}
-                    showHeader={sessions.isSplit}
-                    showFiles={filesOpenIds.has(session.id)}
-                    onCloseFiles={() => setFilesOpen(session.id, false)}
-                    onFocus={() => sessions.focus(session.id)}
-                    snippetRequest={snippetRequest?.sessionId === session.id ? snippetRequest : null}
-                    broadcast={broadcastInfo(session.id)}
-                    onStopBroadcast={broadcast.stop}
-                    onInput={(data) => broadcast.relay(session.id, data)}
-                    onWriterChange={(writer) => broadcast.registerWriter(session.id, writer)}
-                    outputRequest={outputRequest?.sessionId === session.id ? outputRequest : null}
-                    onRecordingChange={(isRecording) => setRecording(session.id, isRecording)}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              recents={connections.slice(0, RECENT_COUNT)}
-              onOpen={sessions.open}
-              onNew={openCreateDialog}
-              onImport={handleImport}
-            />
-          )}
-          <StatusBar
-            connection={activeConnection}
-            status={activeStatus}
-            connectionCount={connections.length}
-            storageError={storageError}
+            serverActions={
+              !hasSessions && selectedConnection
+                ? {
+                    onEdit: () => handleEdit(selectedConnection),
+                    onMore: (element) => setMenu({ connectionId: selectedConnection.id, anchor: anchorBelow(element) }),
+                  }
+                : null
+            }
+            tunnels={
+              hasOtherTunnels ? (
+                <TunnelsBadge
+                  runs={tunnels.runs}
+                  connectionsById={connectionsById}
+                  onStop={tunnels.stop}
+                  onRetry={(connection) => void tunnels.start(connection)}
+                />
+              ) : null
+            }
             updateState={updater.state}
             onInstallUpdate={updater.install}
+            onOpenPalette={() => setPaletteOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
-            tunnels={
-              <TunnelsBadge
-                runs={tunnels.runs}
-                connectionsById={connectionsById}
-                onStop={tunnels.stop}
-                onRetry={(connection) => void tunnels.start(connection)}
-              />
-            }
           />
-        </main>
-      </div>
+          {hasSessions && (
+            <TabBar
+              sessions={sessions.sessions}
+              connectionsById={connectionsById}
+              activeId={sessions.activeId}
+              onSelect={sessions.focus}
+              onClose={sessions.close}
+              onNew={openTabPicker}
+              broadcastReceivers={broadcastReceivers}
+              onToggleBroadcastTab={broadcast.toggleTab}
+              recordingIds={recordingIds}
+            />
+          )}
+        </div>
+        {hasSessions ? (
+          <div className={`workspace__panes${sessions.isSplit ? ' workspace__panes--split' : ''}`}>
+            {sessions.sessions.map((session) => {
+              const connection = connectionsById.get(session.connectionId);
+              if (!connection) {
+                return null;
+              }
+              return (
+                <TerminalPane
+                  key={session.id}
+                  connection={connection}
+                  route={resolveRoute(connection, connectionsById)}
+                  label={sessionLabel(connection, session)}
+                  fontSize={fontSize}
+                  onStatusChange={(status) => sessions.setStatus(session.id, status)}
+                  isVisible={sessions.visibleIds.includes(session.id)}
+                  isFocused={session.id === sessions.activeId}
+                  isSplit={sessions.isSplit}
+                  onBlockedChange={(isBlocked) => setBlocked(session.id, isBlocked)}
+                  onCloseTab={() => sessions.close(session.id)}
+                  showFiles={filesOpenIds.has(session.id)}
+                  onCloseFiles={() => setFilesOpen(session.id, false)}
+                  onFocus={() => sessions.focus(session.id)}
+                  snippetRequest={snippetRequest?.sessionId === session.id ? snippetRequest : null}
+                  broadcast={broadcastInfo(session.id)}
+                  onStopBroadcast={broadcast.stop}
+                  onInput={(data) => broadcast.relay(session.id, data)}
+                  onWriterChange={(writer) => broadcast.registerWriter(session.id, writer)}
+                  outputRequest={outputRequest?.sessionId === session.id ? outputRequest : null}
+                  onRecordingChange={(isRecording) => setRecording(session.id, isRecording)}
+                />
+              );
+            })}
+          </div>
+        ) : selectedConnection ? (
+          <ServerDetail
+            connection={selectedConnection}
+            jumpName={selectedConnection.jumpVia ? connectionsById.get(selectedConnection.jumpVia)?.name ?? null : null}
+            run={selectedRun}
+            onConnect={() => openServer(selectedConnection.id)}
+            onToggleTunnels={() => handleToggleTunnels(selectedConnection)}
+          />
+        ) : loadState === 'loading' ? null : (
+          <EmptyState onNew={openCreateDialog} onImport={handleImport} />
+        )}
+      </main>
+      <Notices notices={notices} />
+      {menu && menuItems.length > 0 && (
+        <Menu
+          label={menuConnection ? messages.connectionRow.actions(menuConnection.name) : messages.sidebar.add}
+          items={menuItems}
+          anchor={menu.anchor}
+          onClose={closeMenu}
+        />
+      )}
+      {deletingConnection && (
+        <ConfirmDialog
+          title={messages.connectionRow.confirmTitle(deletingConnection.name)}
+          text={messages.connectionRow.confirmText}
+          confirmLabel={messages.connectionRow.confirmDelete}
+          cancelLabel={messages.dialog.cancel}
+          onCancel={() => setDeletingId(null)}
+          onConfirm={() => {
+            setDeletingId(null);
+            handleDelete(deletingConnection.id);
+          }}
+        />
+      )}
+      {isTabPickerOpen && (
+        <CommandPalette
+          placeholder={messages.tabs.newTabPrompt}
+          commands={connections.map((connection) => ({
+            id: `server:new-tab:${connection.id}`,
+            group: 'servers' as const,
+            title: connection.name,
+            subtitle: formatAddress(connection),
+            icon: 'server' as const,
+            keywords: formatAddress(connection),
+            isPrimary: true,
+            run: () => openServerInNewTab(connection.id),
+          }))}
+          onClose={() => setTabPickerOpen(false)}
+        />
+      )}
       {dialog && (
         <ConnectionDialog
           mode={dialog.mode}
@@ -444,40 +637,58 @@ export const App = () => {
           onSave={handleSave}
         />
       )}
-      {promptedConnection && tunnelPrompt && (
-        <div className="overlay">
-          {tunnelPrompt.kind === 'hostKey' ? (
-            <HostKeyPrompt
-              host={tunnelPrompt.host}
-              algorithm={tunnelPrompt.algorithm}
-              fingerprint={tunnelPrompt.fingerprint}
-              onAnswer={(accept) => tunnels.answerHostKey(promptedConnection.id, accept)}
-            />
-          ) : tunnelPrompt.kind === 'questions' ? (
-            <QuestionsPrompt
-              key={tunnelPrompt.questions.map((question) => question.text).join('\n')}
-              server={tunnelPrompt.server}
-              name={tunnelPrompt.name}
-              instructions={tunnelPrompt.instructions}
-              questions={tunnelPrompt.questions}
-              onSubmit={(answers) => tunnels.answerQuestions(promptedConnection.id, answers)}
-              onCancel={() => tunnels.answerQuestions(promptedConnection.id, null)}
-            />
-          ) : (
-            <SecretPrompt
-              key={formatBackendMessage(messages.backend, tunnelPrompt.message)}
-              secretKind={tunnelPrompt.secretKind}
-              message={formatBackendMessage(messages.backend, tunnelPrompt.message)}
-              onSubmit={(secret, remember) =>
-                tunnels.submitSecret(promptedConnection, tunnelPrompt.connectionId, secret, remember)
-              }
-              onCancel={() => tunnels.cancel(promptedConnection.id)}
-            />
-          )}
-        </div>
-      )}
+      {/* One per connection that asks: they queue up in the order they arrive. */}
+      {Object.entries(tunnels.runs).map(([connectionId, { prompt }]) => {
+        const connection = connectionsById.get(connectionId);
+        if (!connection || !prompt) {
+          return null;
+        }
+        return (
+          <Overlay
+            key={`${connectionId}:${identityOf(prompt)}`}
+            kind="request"
+            onDismiss={
+              prompt.kind === 'questions'
+                ? () => tunnels.answerQuestions(connection.id, null)
+                : prompt.kind === 'secret'
+                  ? () => tunnels.cancel(connection.id)
+                  : undefined
+            }
+          >
+            {prompt.kind === 'hostKey' ? (
+              <HostKeyPrompt
+                host={prompt.host}
+                algorithm={prompt.algorithm}
+                fingerprint={prompt.fingerprint}
+                onAnswer={(accept) => tunnels.answerHostKey(connection.id, accept)}
+              />
+            ) : prompt.kind === 'questions' ? (
+              <QuestionsPrompt
+                key={prompt.questions.map((question) => question.text).join('\n')}
+                server={prompt.server}
+                name={prompt.name}
+                instructions={prompt.instructions}
+                questions={prompt.questions}
+                onSubmit={(answers) => tunnels.answerQuestions(connection.id, answers)}
+                onCancel={() => tunnels.answerQuestions(connection.id, null)}
+              />
+            ) : (
+              <SecretPrompt
+                key={formatBackendMessage(messages.backend, prompt.message)}
+                secretKind={prompt.secretKind}
+                message={formatBackendMessage(messages.backend, prompt.message)}
+                onSubmit={(secret, remember) =>
+                  tunnels.submitSecret(connection, prompt.connectionId, secret, remember)
+                }
+                onCancel={() => tunnels.cancel(connection.id)}
+              />
+            )}
+          </Overlay>
+        );
+      })}
       {isPaletteOpen && (
         <CommandPalette
+          name="palette"
           commands={paletteCommands}
           groupLabels={
             activeConnection && activeSession

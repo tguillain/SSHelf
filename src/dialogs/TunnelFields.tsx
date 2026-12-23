@@ -2,6 +2,7 @@ import { listenSide, type PortSide } from '../connections/tunnelSide';
 import type { Tunnel, TunnelKind } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { SelectField } from '../ui/SelectField';
 
 export type TunnelDraft = {
   id: string;
@@ -109,101 +110,90 @@ export const TunnelFields = ({ tunnels, onChange }: TunnelFieldsProps) => {
     update(tunnel.id, { kind, host: tunnel.host.trim() === '' ? DEFAULT_HOST : tunnel.host });
 
   return (
-    <fieldset className="field">
-      <legend className="field__label">{text.tunnels}</legend>
-      {tunnels.length > 0 && (
-        <div className="tunnels">
-          <div className="tunnels__row tunnels__row--head" aria-hidden="true">
-            <span>{text.tunnelType}</span>
-            <span>{text.tunnelListen}</span>
-            <span />
-            <span>{text.tunnelDestination}</span>
-            <span>{text.tunnelTargetPort}</span>
-            <span />
-          </div>
-          {tunnels.map((tunnel, index) => {
-            const number = index + 1;
-            const listenPort = parsePort(tunnel.listenPort);
-            const isDuplicate = listenPort !== null && duplicateKeys.has(portKey(listenSide(tunnel.kind), listenPort));
-            return (
-              <div key={tunnel.id} className="tunnels__item">
-                <div className="tunnels__row">
-                  <select
-                    className="input"
-                    aria-label={text.tunnelTypeLabel(number)}
-                    value={tunnel.kind}
-                    onChange={(event) => {
-                      const kind = TUNNEL_KINDS.find((candidate) => candidate === event.target.value);
-                      if (kind) {
-                        changeKind(tunnel, kind);
-                      }
-                    }}
-                  >
-                    {TUNNEL_KINDS.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {text.tunnelKinds[kind]}
-                      </option>
-                    ))}
-                  </select>
+    <fieldset className="dialog__group tunnels">
+      <legend className="dialog__subtitle">{text.tunnels}</legend>
+      <div className="card">
+        {tunnels.map((tunnel, index) => {
+          const number = index + 1;
+          const listenPort = parsePort(tunnel.listenPort);
+          const isDuplicate = listenPort !== null && duplicateKeys.has(portKey(listenSide(tunnel.kind), listenPort));
+          return (
+            <div key={tunnel.id} className="card__row" title={tunnel.kind === 'socks' ? undefined : text.tunnelCaptions[tunnel.kind]}>
+              <SelectField
+                className="select--kind"
+                label={text.tunnelTypeLabel(number)}
+                value={tunnel.kind}
+                onChange={(value) => {
+                  const kind = TUNNEL_KINDS.find((candidate) => candidate === value);
+                  if (kind) {
+                    changeKind(tunnel, kind);
+                  }
+                }}
+              >
+                {TUNNEL_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {text.tunnelKinds[kind]}
+                  </option>
+                ))}
+              </SelectField>
+              <input
+                className="input input--tunnel-port mono"
+                inputMode="numeric"
+                placeholder={tunnel.kind === 'socks' ? '1080' : tunnel.kind === 'remote' ? '8080' : '5432'}
+                aria-label={text.tunnelListenLabel(number, listenSide(tunnel.kind))}
+                aria-invalid={tunnel.listenPort !== '' && (listenPort === null || isDuplicate)}
+                value={tunnel.listenPort}
+                onChange={(event) => update(tunnel.id, { listenPort: portInput(event.target.value) })}
+              />
+              <Icon name="chevron" size={12} strokeWidth={2.2} className="card__arrow" />
+              {tunnel.kind === 'socks' ? (
+                <span className="tunnels__socks">{text.tunnelSocksHint}</span>
+              ) : (
+                <span className="tunnels__target">
                   <input
-                    className="input mono"
-                    inputMode="numeric"
-                    placeholder={tunnel.kind === 'socks' ? '1080' : tunnel.kind === 'remote' ? '8080' : '5432'}
-                    aria-label={text.tunnelListenLabel(number, listenSide(tunnel.kind))}
-                    aria-invalid={tunnel.listenPort !== '' && (listenPort === null || isDuplicate)}
-                    value={tunnel.listenPort}
-                    onChange={(event) => update(tunnel.id, { listenPort: portInput(event.target.value) })}
+                    className="input tunnels__host mono"
+                    aria-label={text.tunnelHostLabel(number, tunnel.kind === 'remote' ? 'computer' : 'server')}
+                    aria-invalid={tunnel.host.trim() === ''}
+                    value={tunnel.host}
+                    onChange={(event) => update(tunnel.id, { host: event.target.value })}
                   />
-                  {tunnel.kind === 'socks' ? (
-                    <span className="tunnels__socks">{text.tunnelSocksHint}</span>
-                  ) : (
-                    <>
-                      <Icon name="chevron" size={14} className="tunnels__arrow" />
-                      <input
-                        className="input mono"
-                        aria-label={text.tunnelHostLabel(number, tunnel.kind === 'remote' ? 'computer' : 'server')}
-                        aria-invalid={tunnel.host.trim() === ''}
-                        value={tunnel.host}
-                        onChange={(event) => update(tunnel.id, { host: event.target.value })}
-                      />
-                      <input
-                        className="input mono"
-                        inputMode="numeric"
-                        placeholder={tunnel.kind === 'remote' ? '3000' : '5432'}
-                        aria-label={text.tunnelTargetPortLabel(number)}
-                        aria-invalid={tunnel.targetPort !== '' && parsePort(tunnel.targetPort) === null}
-                        value={tunnel.targetPort}
-                        onChange={(event) => update(tunnel.id, { targetPort: portInput(event.target.value) })}
-                      />
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="button button--ghost button--icon"
-                    aria-label={text.removeTunnel(number)}
-                    onClick={() => onChange(tunnels.filter((candidate) => candidate.id !== tunnel.id))}
-                  >
-                    <Icon name="close" size={13} strokeWidth={2.2} />
-                  </button>
-                </div>
-                {tunnel.kind !== 'socks' && <p className="tunnels__caption">{text.tunnelCaptions[tunnel.kind]}</p>}
-              </div>
-            );
-          })}
+                  <input
+                    className="input input--tunnel-port mono"
+                    inputMode="numeric"
+                    placeholder={tunnel.kind === 'remote' ? '3000' : '5432'}
+                    aria-label={text.tunnelTargetPortLabel(number)}
+                    aria-invalid={tunnel.targetPort !== '' && parsePort(tunnel.targetPort) === null}
+                    value={tunnel.targetPort}
+                    onChange={(event) => update(tunnel.id, { targetPort: portInput(event.target.value) })}
+                  />
+                </span>
+              )}
+              <button
+                type="button"
+                className="icon-button tunnels__remove"
+                aria-label={text.removeTunnel(number)}
+                title={text.removeTunnel(number)}
+                onClick={() => onChange(tunnels.filter((candidate) => candidate.id !== tunnel.id))}
+              >
+                <Icon name="close" size={13} />
+              </button>
+            </div>
+          );
+        })}
+        <div className="card__row">
+          <button type="button" className="link-button tunnels__add" onClick={() => onChange([...tunnels, newTunnelDraft()])}>
+            <Icon name="plus" size={16} />
+            {text.addTunnel}
+          </button>
         </div>
-      )}
+      </div>
       {duplicates.map(({ side, port }) => (
-        <p key={portKey(side, port)} className="field__help field__help--warning" role="status">
+        <p key={portKey(side, port)} className="footnote footnote--warning" role="status">
           {text.tunnelDuplicatePort(port, side)}
         </p>
       ))}
-      <div className="tunnels__footer">
-        <button type="button" className="button button--ghost" onClick={() => onChange([...tunnels, newTunnelDraft()])}>
-          <Icon name="plus" size={14} strokeWidth={2.4} />
-          {text.addTunnel}
-        </button>
-      </div>
-      <p className="field__help">{text.tunnelsHelp}</p>
+      {tunnels.some((tunnel) => tunnel.kind === 'remote') && <p className="footnote">{text.tunnelCaptions.remote}</p>}
+      <p className="footnote">{text.tunnelsHelp}</p>
     </fieldset>
   );
 };

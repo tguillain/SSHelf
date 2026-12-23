@@ -40,30 +40,30 @@ export const TerminalSearch = ({ onFind, onClose }: TerminalSearchProps) => {
       />
       <button
         type="button"
-        className="terminal-search__button"
+        className="icon-button"
         aria-label={messages.terminal.searchPrevious}
         title={messages.terminal.searchPrevious}
         onClick={() => onFind(query, 'previous', false)}
       >
-        <Icon name="chevron" size={13} strokeWidth={2.4} className="icon--up" />
+        <Icon name="chevronDown" size={14} className="icon--flip" />
       </button>
       <button
         type="button"
-        className="terminal-search__button"
+        className="icon-button"
         aria-label={messages.terminal.searchNext}
         title={messages.terminal.searchNext}
         onClick={() => onFind(query, 'next', false)}
       >
-        <Icon name="chevron" size={13} strokeWidth={2.4} className="icon--down" />
+        <Icon name="chevronDown" size={14} />
       </button>
       <button
         type="button"
-        className="terminal-search__button"
+        className="icon-button"
         aria-label={messages.terminal.searchClose}
         title={messages.terminal.searchClose}
         onClick={onClose}
       >
-        <Icon name="close" size={13} strokeWidth={2.4} />
+        <Icon name="close" size={13} strokeWidth={2.2} />
       </button>
     </div>
   );

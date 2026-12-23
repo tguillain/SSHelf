@@ -29,7 +29,7 @@ export const RecordingBar = ({ recording, notice, onStop }: RecordingBarProps) =
         <span className="recording-bar__text">
           {text.recording(recording.file, formatElapsed(Math.max(0, now - recording.startedAt)), recording.lines)}
         </span>
-        <button type="button" className="button button--ghost recording-bar__stop" onClick={onStop}>
+        <button type="button" className="button button--secondary button--small" onClick={onStop}>
           {text.stop}
         </button>
       </div>

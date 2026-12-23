@@ -66,7 +66,7 @@ export const EditList = ({ edits, onResolve, onStop }: EditListProps) => {
               </span>
               <button
                 type="button"
-                className="button button--ghost button--icon transfers__cancel"
+                className="icon-button"
                 aria-label={text.stopEditing(edit.name)}
                 title={text.stopEditing(edit.name)}
                 onClick={() => requestStop(edit)}
@@ -79,10 +79,10 @@ export const EditList = ({ edits, onResolve, onStop }: EditListProps) => {
             </div>
             {edit.status === 'conflict' && (
               <div className="files__actions edits__actions">
-                <button type="button" className="button button--outline" onClick={() => onResolve(edit, true)}>
+                <button type="button" className="button button--secondary button--small" onClick={() => onResolve(edit, true)}>
                   {text.sendMine}
                 </button>
-                <button type="button" className="button button--outline" onClick={() => onResolve(edit, false)}>
+                <button type="button" className="button button--secondary button--small" onClick={() => onResolve(edit, false)}>
                   {text.keepServer}
                 </button>
               </div>
@@ -91,7 +91,7 @@ export const EditList = ({ edits, onResolve, onStop }: EditListProps) => {
               <div className="files__actions edits__actions">
                 <button
                   type="button"
-                  className="button button--outline"
+                  className="button button--secondary button--small"
                   onClick={() => revealItemInDir(edit.localPath ?? '').catch((error: unknown) => console.warn('Could not reveal', error))}
                 >
                   {text.showCopy}
@@ -104,7 +104,7 @@ export const EditList = ({ edits, onResolve, onStop }: EditListProps) => {
                 <div className="files__actions">
                   <button
                     type="button"
-                    className="button button--outline files__danger"
+                    className="button button--danger button--small"
                     onClick={() => {
                       setConfirmingStop(null);
                       onStop(edit);
@@ -112,7 +112,7 @@ export const EditList = ({ edits, onResolve, onStop }: EditListProps) => {
                   >
                     {text.stopAnyway}
                   </button>
-                  <button type="button" className="button button--ghost" autoFocus onClick={() => setConfirmingStop(null)}>
+                  <button type="button" className="button button--secondary button--small" autoFocus onClick={() => setConfirmingStop(null)}>
                     {text.keepEditing}
                   </button>
                 </div>

@@ -35,8 +35,10 @@ pub enum Message {
     },
     HostKeyRejected,
     HostKeyChanged {
+        host: String,
+        port: u16,
         fingerprint: String,
-        line: usize,
+        line: Option<usize>,
     },
     HostCertificateUnsupported,
     HomeNotFound,

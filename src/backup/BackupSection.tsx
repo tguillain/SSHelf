@@ -88,12 +88,13 @@ export const BackupSection = ({ connections, snippets, isHighlighted, onImport }
         {text.title}
       </h3>
       <p className="field__help">{text.help}</p>
+      <p className="field__help">{messages.status.savedServers(connections.length)}</p>
       <div className="backup__actions">
-        <button type="button" className="button button--outline" disabled={isBusy} onClick={() => void handleExport()}>
+        <button type="button" className="button button--secondary" disabled={isBusy} onClick={() => void handleExport()}>
           <Icon name="upload" size={14} />
           {text.export}
         </button>
-        <button type="button" className="button button--outline" disabled={isBusy} onClick={() => void handleImport()}>
+        <button type="button" className="button button--secondary" disabled={isBusy} onClick={() => void handleImport()}>
           <Icon name="download" size={14} />
           {text.import}
         </button>

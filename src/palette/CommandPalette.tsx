@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { Overlay } from '../ui/Overlay';
 import { modifierKey } from '../ui/platform';
 import { rankCommands, type Command, type CommandGroup, type RankedCommand } from './commands';
 import { readRecents, rememberRecent } from './recents';
 
 type CommandPaletteProps = {
+  name?: string;
   commands: Command[];
   groupLabels?: Partial<Record<CommandGroup, string>>;
+  placeholder?: string;
   onClose: () => void;
 };
 
@@ -27,7 +30,7 @@ const highlight = (title: string, indices: number[]): ReactNode => {
   );
 };
 
-export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPaletteProps) => {
+export const CommandPalette = ({ name, commands, groupLabels, placeholder, onClose }: CommandPaletteProps) => {
   const { messages } = useI18n();
   const text = messages.palette;
   const [query, setQuery] = useState('');
@@ -65,10 +68,6 @@ export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPalett
     } else if (event.key === 'Enter') {
       event.preventDefault();
       run(active, event.metaKey || event.ctrlKey);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
     }
   };
 
@@ -80,7 +79,7 @@ export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPalett
   let position = -1;
 
   return (
-    <div className="overlay palette__overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <Overlay name={name} className="palette__overlay" onDismiss={onClose} dismissOnBackdrop>
       <div className="palette" role="dialog" aria-modal="true" aria-label={text.label} onKeyDown={handleKeyDown}>
         <div className="palette__search">
           <Icon name="search" size={16} />
@@ -92,7 +91,7 @@ export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPalett
             aria-controls="palette-results"
             aria-activedescendant={active ? `palette-${active.command.id}` : undefined}
             aria-label={text.label}
-            placeholder={text.placeholder}
+            placeholder={placeholder ?? text.placeholder}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -136,6 +135,6 @@ export const CommandPalette = ({ commands, groupLabels, onClose }: CommandPalett
           <span>esc {text.hintClose}</span>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 };

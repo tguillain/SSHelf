@@ -4,6 +4,7 @@ pub mod edit;
 mod errors;
 mod events;
 mod handler;
+mod known_hosts_line;
 mod message;
 pub mod session;
 pub mod sftp;

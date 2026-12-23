@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
-import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connections/environments';
+import type { KeyboardEvent } from 'react';
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import type { TunnelDisplayStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
+import type { MenuAnchor } from '../ui/Menu';
 import { modifierKey } from '../ui/platform';
 
 type ConnectionRowProps = {
@@ -12,138 +12,92 @@ type ConnectionRowProps = {
   status: SessionStatus | null;
   tunnelStatus: TunnelDisplayStatus | null;
   jumpName: string | null;
-  isActive: boolean;
+  isSelected: boolean;
+  hasMenu: boolean;
   onOpen: () => void;
   onOpenNew: () => void;
-  onDelete: () => void;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onToggleTunnels: () => void;
+  onMenu: (anchor: MenuAnchor) => void;
 };
 
-const CONFIRM_TIMEOUT_MS = 3000;
+// Where the menu opens when it is not opened with the pointer: over the right half of the row.
+const anchorInRow = (row: Element): MenuAnchor => {
+  const rect = row.getBoundingClientRect();
+  return { x: rect.left + 132, y: rect.top + 16 };
+};
 
 export const ConnectionRow = ({
   connection,
   status,
   tunnelStatus,
   jumpName,
-  isActive,
+  isSelected,
+  hasMenu,
   onOpen,
   onOpenNew,
-  onDelete,
-  onEdit,
-  onDuplicate,
-  onToggleTunnels,
+  onMenu,
 }: ConnectionRowProps) => {
-  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const { messages } = useI18n();
-  const color = ENVIRONMENT_COLORS[connection.environment];
-  const address = formatAddress(connection);
+  const text = messages.connectionRow;
+  const isOpen = status === 'connected' || status === 'connecting';
+  const isStarting = tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting';
+  const address = `${connection.user}@${connection.host}${connection.port === 22 ? '' : `:${connection.port}`}`;
+  const description = [
+    connection.name,
+    status ? text.states[status] : null,
+    tunnelStatus ? text.tunnelStates[tunnelStatus] : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const tooltip = [text.connectTo(address, modifierKey), jumpName ? text.via(jumpName) : null].filter(Boolean).join(' · ');
 
-  useEffect(() => {
-    if (!isConfirmingDelete) {
-      return;
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10') || event.key === 'ArrowRight') {
+      event.preventDefault();
+      onMenu(anchorInRow(event.currentTarget));
     }
-    const timer = window.setTimeout(() => setConfirmingDelete(false), CONFIRM_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [isConfirmingDelete]);
-
-  const handleDelete = () => {
-    if (isConfirmingDelete) {
-      onDelete();
-      return;
-    }
-    setConfirmingDelete(true);
   };
 
   return (
-    <div className={`connection${isActive ? ' connection--active' : ''}`}>
+    <div className={`server${isSelected ? ' server--selected' : ''}${hasMenu ? ' server--menu' : ''}`}>
       <button
         type="button"
-        className="connection__open"
+        className="server__open"
+        aria-label={description}
+        aria-current={isSelected || undefined}
+        title={tooltip}
         onClick={(event) => (event.ctrlKey || event.metaKey ? onOpenNew() : onOpen())}
         onAuxClick={(event) => event.button === 1 && onOpenNew()}
-        title={messages.connectionRow.connectTo(address, modifierKey)}
+        onKeyDown={handleKeyDown}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          const isFromKeyboard = event.clientX === 0 && event.clientY === 0;
+          onMenu(isFromKeyboard ? anchorInRow(event.currentTarget) : { x: event.clientX, y: event.clientY });
+        }}
       >
-        <span className="connection__icon" style={{ color, background: ENVIRONMENT_TINTS[connection.environment] }}>
-          <Icon name="server" size={15} />
-        </span>
-        <span className="connection__text">
-          <span className="connection__name">{connection.name}</span>
-          <span className="connection__address">
-            {address}
-            {jumpName && <span className="connection__via"> {messages.connectionRow.via(jumpName)}</span>}
+        <Icon name={isOpen ? 'terminal' : 'server'} size={18} className={`server__icon${isOpen ? ' server__icon--open' : ''}`} />
+        <span className="server__name">{connection.name}</span>
+        {status === 'closed' && (
+          <span className="server__closed" title={text.states.closed}>
+            <Icon name="disconnected" size={16} />
           </span>
-        </span>
-        {status && (
-          <>
-            <span className={`status-dot status-dot--${status}`} aria-hidden="true" />
-            <span className="visually-hidden">{messages.connectionRow.states[status]}</span>
-          </>
+        )}
+        {tunnelStatus && (
+          <Icon
+            name={isStarting ? 'spinner' : tunnelStatus === 'failed' ? 'warning' : 'tunnel'}
+            size={16}
+            className={`server__tunnel${isStarting ? ' spin' : ''}${tunnelStatus === 'failed' ? ' server__tunnel--failed' : ''}`}
+          />
         )}
       </button>
-      {!isConfirmingDelete && (connection.tunnels?.length ?? 0) > 0 && (
-        <button
-          type="button"
-          className={`connection__action connection__tunnel${tunnelStatus ? ` connection__tunnel--${tunnelStatus === 'reconnecting' ? 'connecting' : tunnelStatus}` : ''}`}
-          onClick={onToggleTunnels}
-          aria-label={messages.connectionRow.tunnels(connection.name)}
-          aria-pressed={tunnelStatus === 'on' || tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting'}
-          title={messages.connectionRow.tunnelStates[tunnelStatus ?? 'off']}
-        >
-          <Icon
-            name={tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting' ? 'spinner' : 'tunnel'}
-            size={14}
-            className={tunnelStatus === 'connecting' || tunnelStatus === 'reconnecting' ? 'spin' : undefined}
-          />
-        </button>
-      )}
-      {!isConfirmingDelete && (
-        <>
-          {status && (
-            <button
-              type="button"
-              className="connection__action"
-              onClick={onOpenNew}
-              aria-label={messages.connectionRow.newSession(connection.name)}
-              title={messages.connectionRow.newSessionTitle(modifierKey)}
-            >
-              <Icon name="plus" size={14} strokeWidth={2.4} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="connection__action"
-            onClick={onEdit}
-            aria-label={messages.connectionRow.edit(connection.name)}
-            title={messages.connectionRow.editTitle}
-          >
-            <Icon name="edit" size={14} />
-          </button>
-          <button
-            type="button"
-            className="connection__action"
-            onClick={onDuplicate}
-            aria-label={messages.connectionRow.duplicate(connection.name)}
-            title={messages.connectionRow.duplicateTitle}
-          >
-            <Icon name="copy" size={14} />
-          </button>
-        </>
-      )}
       <button
         type="button"
-        className={`connection__delete${isConfirmingDelete ? ' connection__delete--confirm' : ''}`}
-        onClick={handleDelete}
-        aria-label={
-          isConfirmingDelete
-            ? messages.connectionRow.confirmDelete(connection.name)
-            : messages.connectionRow.delete(connection.name)
-        }
-        title={isConfirmingDelete ? messages.connectionRow.clickAgainToDelete : messages.connectionRow.deleteTitle}
+        className="server__more"
+        aria-label={text.actions(connection.name)}
+        title={text.actions(connection.name)}
+        aria-haspopup="menu"
+        onClick={(event) => onMenu(anchorInRow(event.currentTarget.parentElement ?? event.currentTarget))}
       >
-        {isConfirmingDelete ? messages.connectionRow.deleteQuestion : <Icon name="trash" size={14} />}
+        <Icon name="more" size={16} />
       </button>
     </div>
   );

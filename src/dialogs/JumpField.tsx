@@ -2,6 +2,7 @@ import { canJumpThrough, resolveRoute } from '../connections/route';
 import type { Connection } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { SelectField } from '../ui/SelectField';
 
 type JumpFieldProps = {
   connectionId: string | null;
@@ -23,33 +24,41 @@ export const JumpField = ({ connectionId, jumpVia, connections, target, onChange
   const hops = chosen && chain?.ok ? [...chain.route, chosen] : [];
 
   return (
-    <div className="field">
-      <label htmlFor="connection-jump" className="field__label">
-        {text.jumpVia}
-      </label>
-      <select id="connection-jump" className="input" value={jumpVia} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{text.jumpNone}</option>
-        {choices.map((choice) => (
-          <option key={choice.id} value={choice.id}>
-            {choice.name} ({choice.user}@{choice.host})
-          </option>
-        ))}
-        {jumpVia !== '' && !chosen && <option value={jumpVia}>{text.jumpDeleted}</option>}
-      </select>
-      {hops.length > 0 && (
-        <p className="jump__route" aria-label={text.jumpRouteLabel}>
+    <div className="dialog__group">
+      <div className="card">
+        <div className="card__row">
+          <label htmlFor="connection-jump" className="card__label">
+            {text.jumpVia}
+          </label>
+          <SelectField
+            id="connection-jump"
+            value={jumpVia}
+            onChange={onChange}
+            sizeTo={jumpVia === '' ? text.jumpNone : chosen?.name ?? text.jumpDeleted}
+          >
+            <option value="">{text.jumpNone}</option>
+            {choices.map((choice) => (
+              <option key={choice.id} value={choice.id}>
+                {choice.name}
+              </option>
+            ))}
+            {jumpVia !== '' && !chosen && <option value={jumpVia}>{text.jumpDeleted}</option>}
+          </SelectField>
+        </div>
+      </div>
+      {hops.length > 0 && chosen && (
+        <p className="footnote jump__route" aria-label={text.jumpRouteLabel} title={text.jumpHelp(chosen.name)}>
           <span>{text.jumpThisComputer}</span>
           {hops.map((hop) => (
             <span key={hop.id} className="jump__hop">
-              <Icon name="chevron" size={12} className="jump__arrow" />
-              <span className="jump__name">{hop.name}</span>
+              <Icon name="chevron" size={10} strokeWidth={2.2} />
+              <span>{hop.name}</span>
             </span>
           ))}
-          <Icon name="chevron" size={12} className="jump__arrow" />
+          <Icon name="chevron" size={10} strokeWidth={2.2} />
           <span className="mono">{target}</span>
         </p>
       )}
-      {chosen && <p className="field__help">{text.jumpHelp(chosen.name)}</p>}
     </div>
   );
 };

@@ -690,7 +690,14 @@ async fn changed_host_key_is_blocked_without_asking() {
         )
         .await;
 
-    assert_eq!(code_of(result), ErrorCode::HostKeyChanged);
+    let Err(error) = result else {
+        panic!("la connexion aurait dû échouer");
+    };
+    assert_eq!(error.code, ErrorCode::HostKeyChanged);
+    assert!(matches!(
+        error.message,
+        Message::HostKeyChanged { ref host, port: reported, line: Some(2), .. } if host == "127.0.0.1" && reported == port
+    ));
     assert_eq!(client.host_key_prompts(), 0);
 }
 

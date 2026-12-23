@@ -5,7 +5,6 @@ import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { ENVIRONMENT_COLORS, ENVIRONMENT_TINTS, formatAddress } from '../connections/environments';
 import type { RouteResult } from '../connections/route';
 import type { Connection } from '../connections/types';
 import { formatBackendMessage } from '../i18n/backendMessage';
@@ -14,18 +13,22 @@ import type { SessionStatus } from '../sessions/useSessions';
 import { useSettings } from '../settings/useSettings';
 import { FilesPanel } from '../files/FilesPanel';
 import type { SnippetRequest } from '../snippets/types';
-import { BroadcastBanner, type BroadcastInfo } from '../broadcast/BroadcastBanner';
+import type { BroadcastInfo } from '../broadcast/BroadcastStatus';
 import type { Writer } from '../broadcast/useBroadcast';
 import { RecordingBar } from '../output/RecordingBar';
 import { useOutputCapture } from '../output/useOutputCapture';
-import { Icon } from '../ui/Icon';
 import { acceptRemoteCopies, copySelection, pasteInto } from './clipboard';
+import { HostKeyChanged, type ChangedHostKey } from './HostKeyChanged';
 import { HostKeyPrompt } from './HostKeyPrompt';
+import { PaneHeader } from './PaneHeader';
 import { QuestionsPrompt } from './QuestionsPrompt';
 import { SecretPrompt } from './SecretPrompt';
+import { SecurityRequest } from './SecurityRequest';
+import { identityOf } from '../ui/identity';
 import { matchShortcut } from './shortcuts';
 import { createSshSession, type SessionPrompt, type SshSession } from './sshSession';
-import { TERMINAL_FONT, TERMINAL_THEMES } from './terminalTheme';
+import { terminalFont } from './font';
+import { TERMINAL_FONT, terminalTheme } from './terminalTheme';
 import { TerminalSearch, type SearchDirection } from './TerminalSearch';
 
 type TerminalPaneProps = {
@@ -35,7 +38,9 @@ type TerminalPaneProps = {
   fontSize: number;
   isVisible: boolean;
   isFocused: boolean;
-  showHeader: boolean;
+  isSplit: boolean;
+  onBlockedChange: (isBlocked: boolean) => void;
+  onCloseTab: () => void;
   showFiles: boolean;
   onCloseFiles: () => void;
   onFocus: () => void;
@@ -55,6 +60,9 @@ export type OutputRequest = {
   nonce: number;
 };
 
+// xterm multiplies the font's own line box: this gives the 19px rows of a 13px font.
+const LINE_HEIGHT = 1.12;
+
 const openLink = (event: MouseEvent, uri: string) => {
   if (event.ctrlKey || event.metaKey) {
     openUrl(uri).catch((error: unknown) => console.warn('Could not open link', error));
@@ -68,7 +76,9 @@ export const TerminalPane = ({
   fontSize,
   isVisible,
   isFocused,
-  showHeader,
+  isSplit,
+  onBlockedChange,
+  onCloseTab,
   showFiles,
   onCloseFiles,
   onFocus,
@@ -101,6 +111,13 @@ export const TerminalPane = ({
   const settingsRef = useRef(settings);
   const themeRef = useRef(resolvedTheme);
   const [prompt, setPrompt] = useState<SessionPrompt | null>(null);
+  const [changedKey, setChangedKey] = useState<ChangedHostKey | null>(null);
+  const onBlockedChangeRef = useRef(onBlockedChange);
+  onBlockedChangeRef.current = onBlockedChange;
+
+  useEffect(() => {
+    onBlockedChangeRef.current(changedKey !== null);
+  }, [changedKey]);
   const output = useOutputCapture(terminalRef, label, connection, onRecordingChange);
   const onOutputRef = useRef(output.onOutput);
   onOutputRef.current = output.onOutput;
@@ -152,9 +169,9 @@ export const TerminalPane = ({
     themeRef.current = resolvedTheme;
     const terminal = terminalRef.current;
     if (terminal) {
-      terminal.options.theme = TERMINAL_THEMES[resolvedTheme];
+      terminal.options.theme = terminalTheme(resolvedTheme, connection.environment);
     }
-  }, [resolvedTheme]);
+  }, [resolvedTheme, connection.environment]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -164,12 +181,15 @@ export const TerminalPane = ({
     const terminal = new Terminal({
       fontFamily: TERMINAL_FONT,
       fontSize: fontSizeRef.current,
-      lineHeight: 1.3,
-      cursorBlink: true,
+      lineHeight: LINE_HEIGHT,
+      cursorBlink: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      drawBoldTextInBrightColors: false,
+      // Only the text that would be hard to read on its own cell background is adjusted.
+      minimumContrastRatio: 4.5,
       cursorStyle: 'block',
       scrollback: 10000,
       macOptionClickForcesSelection: true,
-      theme: TERMINAL_THEMES[themeRef.current],
+      theme: terminalTheme(themeRef.current, connectionRef.current.environment),
     });
     const fit = new FitAddon();
     const search = new SearchAddon();
@@ -188,6 +208,22 @@ export const TerminalPane = ({
     if (container.offsetParent !== null) {
       fit.fit();
     }
+    // If the font was slower than the startup limit, the cells are measured again when it arrives,
+    // however late.
+    void terminalFont(document.fonts).then(
+      () => {
+        if (terminalRef.current !== terminal) {
+          return;
+        }
+        terminal.options.fontFamily = 'monospace';
+        terminal.options.fontFamily = TERMINAL_FONT;
+        terminal.clearTextureAtlas();
+        if (container.offsetParent !== null) {
+          fit.fit();
+        }
+      },
+      (error: unknown) => console.warn('Terminal font unavailable', error),
+    );
 
     terminal.attachCustomKeyEventHandler((event) => {
       const shortcut = matchShortcut(event);
@@ -236,6 +272,7 @@ export const TerminalPane = ({
         setBackendSessionId(status === 'connected' ? sessionRef.current?.currentSessionId() ?? null : null);
       },
       onPrompt: setPrompt,
+      onHostKeyChanged: setChangedKey,
       messages: () => messagesRef.current,
       currentRoute: () => routeRef.current,
       onInput: (data) => onInputRef.current(data),
@@ -264,6 +301,7 @@ export const TerminalPane = ({
       searchRef.current = null;
       sessionRef.current = null;
       setPrompt(null);
+      setChangedKey(null);
       setSearchOpen(false);
     };
   }, [connection.id]);
@@ -286,12 +324,12 @@ export const TerminalPane = ({
     }
     const frame = requestAnimationFrame(() => {
       fitRef.current?.fit();
-      if (isFocused && !prompt && !isSearchOpen) {
+      if (isFocused && !prompt && !changedKey && !isSearchOpen) {
         terminalRef.current?.focus();
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [isVisible, isFocused, prompt, isSearchOpen]);
+  }, [isVisible, isFocused, prompt, changedKey, isSearchOpen]);
 
   const handleFind = (query: string, direction: SearchDirection, incremental: boolean) => {
     const search = searchRef.current;
@@ -306,38 +344,50 @@ export const TerminalPane = ({
     }
   };
 
-  const color = ENVIRONMENT_COLORS[connection.environment];
   const secretMessage = prompt?.kind === 'secret' ? formatBackendMessage(messages.backend, prompt.message) : '';
 
   return (
     <section
       className={`pane${isVisible ? ' pane--visible' : ''}${isFocused ? ' pane--focused' : ''}`}
+      data-tone={connection.environment === 'prod' ? 'production' : undefined}
       aria-label={label}
       aria-hidden={!isVisible}
     >
-      {showHeader && (
-        <button type="button" className="pane__header" onClick={onFocus}>
-          <span className="badge" style={{ color, background: ENVIRONMENT_TINTS[connection.environment] }}>
-            {messages.environments[connection.environment].badge}
-          </span>
-          <span className="pane__name">{label}</span>
-          <span className="pane__address">{formatAddress(connection)}</span>
-        </button>
-      )}
-      {connection.environment === 'prod' && (
-        <div className="pane__warning">
-          <Icon name="warning" size={14} />
-          {messages.terminal.productionWarning}
-        </div>
-      )}
-      {broadcast && <BroadcastBanner info={broadcast} onStop={onStopBroadcast} />}
+      <PaneHeader
+        connection={connection}
+        label={label}
+        isSplit={isSplit}
+        isFocused={isFocused}
+        broadcast={broadcast}
+        onFocus={onFocus}
+        onStopBroadcast={onStopBroadcast}
+      />
       <RecordingBar recording={output.recording} notice={output.notice} onStop={output.stopRecording} />
       <div className="pane__body">
-        <div className="pane__terminal" ref={containerRef} onMouseDown={onFocus} />
-        {showFiles && <FilesPanel sessionId={backendSessionId} onClose={onCloseFiles} />}
+        <div className="pane__screen">
+          {/* Under a request, it would keep the Tab key for itself. */}
+          <div className="pane__terminal" ref={containerRef} inert={prompt !== null} onMouseDown={onFocus} />
+        {changedKey && (
+          <HostKeyChanged
+            change={changedKey}
+            isFocused={isFocused && isVisible}
+            onRetry={() => sessionRef.current?.retry()}
+            onCloseTab={onCloseTab}
+          />
+        )}
         {isSearchOpen && <TerminalSearch onFind={handleFind} onClose={() => setSearchOpen(false)} />}
         {prompt && (
-          <div className="pane__overlay">
+          <SecurityRequest
+            key={identityOf(prompt)}
+            isHidden={!isVisible}
+            onCancel={
+              prompt.kind === 'questions'
+                ? () => sessionRef.current?.answerQuestions(null)
+                : prompt.kind === 'secret'
+                  ? () => sessionRef.current?.cancelPrompt()
+                  : undefined
+            }
+          >
             {prompt.kind === 'hostKey' ? (
               <HostKeyPrompt
                 host={prompt.host}
@@ -364,8 +414,10 @@ export const TerminalPane = ({
                 onCancel={() => sessionRef.current?.cancelPrompt()}
               />
             )}
-          </div>
+          </SecurityRequest>
         )}
+        </div>
+        {showFiles && <FilesPanel sessionId={backendSessionId} onClose={onCloseFiles} />}
       </div>
     </section>
   );

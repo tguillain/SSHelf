@@ -14,7 +14,7 @@ export type BackendMessageParams = {
   serverUnresponsive: NoParams;
   protocolError: { detail: string };
   hostKeyRejected: NoParams;
-  hostKeyChanged: { fingerprint: string; line: number };
+  hostKeyChanged: { host: string; port: number; fingerprint: string; line: number | null };
   hostCertificateUnsupported: NoParams;
   homeNotFound: NoParams;
   passwordNeeded: { user: string; host: string };

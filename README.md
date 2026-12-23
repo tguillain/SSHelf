@@ -55,13 +55,13 @@ SSHelf puts all of that on a shelf.
 
 ### Many sessions, one window
 - Each connection opens in its own **tab**; middle-click to close it.
-- **Several sessions on the same server**: <kbd>Ctrl</kbd>+click a server (or its **+** button) to open
-  another tab on it, for example to keep a `tail -f` running while you work.
+- **Several sessions on the same server**: <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+click a server (or **New session** in its right-click
+  menu) to open another tab on it, for example to keep a `tail -f` running while you work.
 - **Split view** to keep two servers side by side.
 - **Broadcast**: type in several tabs at once, for example to run the same update on `web-01`,
   `web-02` and `web-03`. Turn it on with the **Broadcast** button or <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>B</kbd>
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> elsewhere), then pick the tabs. Production tabs are left out
-  until you add them, and a banner always shows which tabs receive your typing.
+  until you add them, and each visible terminal says which tabs receive your typing.
 - Connection dropped (sleep, a Wi-Fi change)? The tab **reconnects by itself**, or press <kbd>Enter</kbd>
   to reconnect right away.
 
@@ -77,7 +77,7 @@ SSHelf puts all of that on a shelf.
   never followed.
 
 ### Tunnels
-Add tunnels in a connection's settings, then start and stop them with one click from the server list.
+Add tunnels in a connection's settings, then start and stop them from the server page or the server's menu.
 Three types, like their `ssh` equivalents:
 - **Local** (`ssh -L`): reach a database or a web admin running on a server **from `localhost` on your
   computer**, for example `5432 → localhost:5432`.
@@ -87,7 +87,7 @@ Three types, like their `ssh` equivalents:
   `curl --socks5-hostname` at it, and traffic goes out through the server, which also resolves the names.
 
 Tunnels run on their own connection, so opening or closing terminal tabs doesn't affect them.
-- A badge in the status bar shows the running tunnels and copies their address.
+- The toolbar shows the running tunnels and copies their address.
 - If the connection drops (sleep, a Wi-Fi change), tunnels **reconnect by themselves**.
 - Tunnels only listen on `127.0.0.1`: local and SOCKS tunnels on your computer, remote ones on the server.
 
@@ -113,28 +113,29 @@ Tunnels run on their own connection, so opening or closing terminal tabs doesn't
 - **Two-factor login**: when a server asks for more, such as a code from your authenticator app,
   SSHelf shows its questions in a prompt. It also logs in to servers that only take passwords that
   way. Codes are never saved.
-- **Warning banner** on production servers, so you always know where you're typing.
+- **Red-tinted terminal** on production servers, and the word *Production* in the title and the tab,
+  so you always know where you're typing.
 - **Errors that point to the fix**: when a server refuses your key, SSHelf lists the likely causes
   (the username, the key missing from the server's `authorized_keys`, a different key expected).
 
 ### At home on every system
-- On **macOS**, the window uses the native red, yellow and green buttons and a centred title, and
+- On **macOS**, the window uses the native red, yellow and green buttons inside the sidebar, and
   shortcuts are shown with <kbd>⌘</kbd>.
-- On **Windows** and **Linux**, a compact title bar with its own window buttons.
+- On **Windows** and **Linux**, the window buttons sit in the toolbar.
 
 ### Your way
 - A **light theme** and a dark one. By default SSHelf follows your system, and switches when it does.
 - A **settings** page: theme, language, terminal font size, copy-on-select and right-click paste.
   Open it with <kbd>⌘</kbd>+<kbd>,</kbd> (**SSHelf → Settings…** on macOS) or <kbd>Ctrl</kbd>+<kbd>,</kbd>
-  and the gear in the status bar on Windows and Linux.
+  and the gear in the toolbar on Windows and Linux.
 
 ### Always up to date
 - SSHelf checks for new versions on startup and **updates itself in one click**.
   Updates are signed and verified before they are installed.
 
 > [!NOTE]
-> The interface is available in English and French. It follows your system language, and the
-> **EN / FR** button in the status bar switches it at any time.
+> The interface is available in English and French. It follows your system language, and you
+> can switch it at any time in the settings or from the command palette.
 
 ## Keyboard shortcuts
 

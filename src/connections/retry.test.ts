@@ -18,7 +18,7 @@ describe('reconnection', () => {
   it('never retries what a retry cannot fix', () => {
     expect(isDropped({ key: 'tunnelsStopped' })).toBe(false);
     expect(isDropped({ key: 'passwordRejected' })).toBe(false);
-    expect(isDropped({ key: 'hostKeyChanged', fingerprint: 'SHA256:x', line: 3 })).toBe(false);
+    expect(isDropped({ key: 'hostKeyChanged', host: 'example.com', port: 22, fingerprint: 'SHA256:x', line: 3 })).toBe(false);
     expect(isDropped({ key: 'keyRejected', keyName: 'id_ed25519', user: 'thomas' })).toBe(false);
   });
 });

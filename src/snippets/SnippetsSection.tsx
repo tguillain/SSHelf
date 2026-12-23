@@ -76,7 +76,7 @@ export const SnippetsSection = ({ snippets, startWithNew, onSave, onRemove }: Sn
         {text.commandHelp(shortcutLabel('↵'))}
       </p>
       <div className="snippets__actions">
-        <button type="button" className="button button--ghost" onClick={() => setDraft(null)}>
+        <button type="button" className="button button--secondary" onClick={() => setDraft(null)}>
           {text.cancel}
         </button>
         <button type="submit" className="button button--primary" disabled={!canSave}>
@@ -105,19 +105,19 @@ export const SnippetsSection = ({ snippets, startWithNew, onSave, onRemove }: Sn
                 <span className="mono snippets__preview">{snippet.command.split('\n')[0]}</span>
                 <button
                   type="button"
-                  className="button button--ghost button--icon"
+                  className="icon-button"
                   aria-label={text.edit(snippet.name)}
                   onClick={() => setDraft(snippet)}
                 >
-                  <Icon name="edit" size={13} />
+                  <Icon name="edit" size={16} />
                 </button>
                 <button
                   type="button"
-                  className="button button--ghost button--icon"
+                  className="icon-button"
                   aria-label={text.remove(snippet.name)}
                   onClick={() => onRemove(snippet.id)}
                 >
-                  <Icon name="trash" size={13} />
+                  <Icon name="trash" size={16} />
                 </button>
               </li>
             ),
@@ -128,8 +128,8 @@ export const SnippetsSection = ({ snippets, startWithNew, onSave, onRemove }: Sn
         editor
       ) : (
         <div className="snippets__footer">
-          <button type="button" className="button button--ghost" onClick={() => setDraft(newDraft())}>
-            <Icon name="plus" size={14} strokeWidth={2.4} />
+          <button type="button" className="button button--secondary" onClick={() => setDraft(newDraft())}>
+            <Icon name="plus" size={14} />
             {text.add}
           </button>
         </div>

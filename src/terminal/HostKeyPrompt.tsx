@@ -1,5 +1,7 @@
+import { useContext, useId } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { DelayedRequestContext } from '../ui/Overlay';
 
 type HostKeyPromptProps = {
   host: string;
@@ -10,16 +12,16 @@ type HostKeyPromptProps = {
 
 export const HostKeyPrompt = ({ host, algorithm, fingerprint, onAnswer }: HostKeyPromptProps) => {
   const { messages } = useI18n();
+  const isDelayed = useContext(DelayedRequestContext);
+  const id = useId();
 
   return (
-  <div className="prompt" role="alertdialog" aria-labelledby="host-key-title" aria-describedby="host-key-text">
-    <div className="prompt__icon prompt__icon--warning">
-      <Icon name="warning" size={18} />
-    </div>
-    <h3 id="host-key-title" className="prompt__title">
+  <div className="prompt" role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
+    <Icon name="shield" size={36} strokeWidth={1.4} />
+    <h3 id={`${id}-title`} className="prompt__title">
       {messages.hostKey.title(host)}
     </h3>
-    <p id="host-key-text" className="prompt__text">
+    <p id={`${id}-text`} className="prompt__text">
       {messages.hostKey.text}
     </p>
     <dl className="prompt__facts">
@@ -29,10 +31,10 @@ export const HostKeyPrompt = ({ host, algorithm, fingerprint, onAnswer }: HostKe
       <dd className="mono prompt__fingerprint">{fingerprint}</dd>
     </dl>
     <div className="prompt__actions">
-      <button type="button" className="button button--ghost" onClick={() => onAnswer(false)}>
+      <button type="button" className="button button--secondary" aria-disabled={isDelayed || undefined} onClick={() => onAnswer(false)}>
         {messages.hostKey.refuse}
       </button>
-      <button type="button" className="button button--primary" autoFocus onClick={() => onAnswer(true)}>
+      <button type="button" className="button button--primary" data-answer-focus aria-disabled={isDelayed || undefined} onClick={() => onAnswer(true)}>
         {messages.hostKey.trust}
       </button>
     </div>

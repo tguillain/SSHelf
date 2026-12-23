@@ -1,21 +1,28 @@
 import type { ITheme } from '@xterm/xterm';
+import type { Environment } from '../connections/types';
 import type { ResolvedTheme } from '../settings/types';
 
-const DARK_THEME: ITheme = {
-  background: '#0D1117',
-  foreground: '#E6EDF3',
+// The terminal background is the window background: it also shows under the
+// toolbar and the tabs, so these two values must match --terminal in styles.css.
+const BACKGROUNDS: Record<ResolvedTheme, { normal: string; production: string }> = {
+  dark: { normal: '#1C1C1E', production: '#331719' },
+  light: { normal: '#FFFFFF', production: '#FAE6E3' },
+};
+
+const DARK_PALETTE: ITheme = {
+  foreground: '#E9E9EC',
   cursor: '#4FD1A5',
-  cursorAccent: '#0D1117',
+  cursorAccent: '#0B2A20',
   selectionBackground: '#264F78',
-  black: '#484F58',
+  black: '#6E6E76',
   red: '#FF7B72',
   green: '#7EE787',
   yellow: '#E3B341',
   blue: '#79C0FF',
   magenta: '#D2A8FF',
   cyan: '#56D4DD',
-  white: '#E6EDF3',
-  brightBlack: '#8B949E',
+  white: '#E9E9EC',
+  brightBlack: '#A2A2A9',
   brightRed: '#FFA198',
   brightGreen: '#A5F3B0',
   brightYellow: '#F2CC60',
@@ -23,35 +30,42 @@ const DARK_THEME: ITheme = {
   brightMagenta: '#E2C5FF',
   brightCyan: '#B3F0FF',
   brightWhite: '#FFFFFF',
+  scrollbarSliderBackground: 'rgba(255,255,255,0.16)',
+  scrollbarSliderHoverBackground: 'rgba(255,255,255,0.28)',
+  scrollbarSliderActiveBackground: 'rgba(255,255,255,0.36)',
 };
 
-const LIGHT_THEME: ITheme = {
-  background: '#FFFFFF',
-  foreground: '#1F2328',
+const LIGHT_PALETTE: ITheme = {
+  foreground: '#1F2023',
   cursor: '#0E7A57',
   cursorAccent: '#FFFFFF',
   selectionBackground: '#B6D7FF',
-  black: '#24292F',
-  red: '#CF222E',
-  green: '#116329',
-  yellow: '#7D4E00',
-  blue: '#0550AE',
-  magenta: '#8250DF',
-  cyan: '#1B7C83',
-  white: '#6E7781',
-  brightBlack: '#57606A',
-  brightRed: '#A40E26',
-  brightGreen: '#1A7F37',
-  brightYellow: '#633C01',
-  brightBlue: '#0969DA',
-  brightMagenta: '#A475F9',
-  brightCyan: '#3192AA',
-  brightWhite: '#8C959F',
+  black: '#1F2023',
+  red: '#A8201A',
+  green: '#0B5A22',
+  yellow: '#6B4300',
+  blue: '#0A4A9E',
+  magenta: '#6B3FC4',
+  cyan: '#0C5A61',
+  white: '#5E5E64',
+  brightBlack: '#55555B',
+  brightRed: '#8E1B16',
+  brightGreen: '#136B2C',
+  brightYellow: '#573600',
+  brightBlue: '#0B57B8',
+  brightMagenta: '#7C4DD6',
+  brightCyan: '#0E6971',
+  brightWhite: '#6E6E73',
+  scrollbarSliderBackground: 'rgba(0,0,0,0.18)',
+  scrollbarSliderHoverBackground: 'rgba(0,0,0,0.3)',
+  scrollbarSliderActiveBackground: 'rgba(0,0,0,0.4)',
 };
 
-export const TERMINAL_THEMES: Record<ResolvedTheme, ITheme> = {
-  dark: DARK_THEME,
-  light: LIGHT_THEME,
-};
+const PALETTES: Record<ResolvedTheme, ITheme> = { dark: DARK_PALETTE, light: LIGHT_PALETTE };
 
-export const TERMINAL_FONT = '"JetBrains Mono", Consolas, "Courier New", monospace';
+export const terminalTheme = (theme: ResolvedTheme, environment: Environment): ITheme => ({
+  ...PALETTES[theme],
+  background: BACKGROUNDS[theme][environment === 'prod' ? 'production' : 'normal'],
+});
+
+export const TERMINAL_FONT = '"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace';

@@ -62,6 +62,8 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
     return null;
   }
 
+  const summary = isReconnecting && openCount === 0 ? messages.tunnels.reconnecting : messages.tunnels.active(openCount);
+
   const copy = (address: string) => {
     writeText(address)
       .then(() => setCopied(address))
@@ -69,19 +71,21 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
   };
 
   return (
-    <div className="tunnels-badge" ref={rootRef}>
+    <div className="toolbar__group tunnels-badge" ref={rootRef}>
       <button
         type="button"
-        className={`tunnels-badge__button${hasFailure ? ' tunnels-badge__button--failed' : ''}${isReconnecting ? ' tunnels-badge__button--reconnecting' : ''}`}
+        className={`tool tool--text${hasFailure ? ' tool--failed' : ''}`}
         aria-expanded={isOpen}
+        aria-label={summary}
+        title={summary}
         onClick={() => setOpen((open) => !open)}
       >
         <Icon
           name={hasFailure ? 'warning' : isReconnecting ? 'spinner' : 'tunnel'}
-          size={13}
+          size={18}
           className={isReconnecting ? 'spin' : undefined}
         />
-        {isReconnecting && openCount === 0 ? messages.tunnels.reconnecting : messages.tunnels.count(openCount)}
+        <span className="tool__count">{openCount}</span>
       </button>
       {isOpen && (
         <div className="tunnels-badge__panel" role="dialog" aria-label={messages.tunnels.listTitle}>
@@ -96,13 +100,13 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
                 <header className="tunnels-badge__header">
                   <span className="tunnels-badge__name">{connection.name}</span>
                   {run.status === 'failed' ? (
-                    <button type="button" className="button button--ghost tunnels-badge__action" onClick={() => onRetry(connection)}>
+                    <button type="button" className="button button--secondary button--small" onClick={() => onRetry(connection)}>
                       {messages.tunnels.retryLabel}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      className="button button--ghost tunnels-badge__action"
+                      className="button button--secondary button--small"
                       aria-label={messages.tunnels.stop(connection.name)}
                       onClick={() => onStop(connectionId)}
                     >
@@ -147,12 +151,12 @@ export const TunnelsBadge = ({ runs, connectionsById, onStop, onRetry }: Tunnels
                       )}
                       <button
                         type="button"
-                        className="button button--ghost button--icon tunnels-badge__copy"
+                        className="icon-button"
                         aria-label={messages.tunnels.copyAddress(row.copy)}
                         title={copied === row.copy ? messages.tunnels.copied : messages.tunnels.copyAddress(row.copy)}
                         onClick={() => copy(row.copy)}
                       >
-                        <Icon name={copied === row.copy ? 'check' : 'copy'} size={13} />
+                        <Icon name={copied === row.copy ? 'check' : 'copy'} size={14} />
                       </button>
                     </div>
                   );

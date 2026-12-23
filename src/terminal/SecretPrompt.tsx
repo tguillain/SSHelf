@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useContext, useId, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { DelayedRequestContext } from '../ui/Overlay';
 import type { SecretKind } from './sshSession';
 
 type SecretPromptProps = {
@@ -12,6 +13,8 @@ type SecretPromptProps = {
 
 export const SecretPrompt = ({ secretKind, message, onSubmit, onCancel }: SecretPromptProps) => {
   const { messages } = useI18n();
+  const isDelayed = useContext(DelayedRequestContext);
+  const formId = useId();
   const [secret, setSecret] = useState('');
   const [remember, setRemember] = useState(true);
   const label = secretKind === 'password' ? messages.secret.password : messages.secret.passphrase;
@@ -26,26 +29,23 @@ export const SecretPrompt = ({ secretKind, message, onSubmit, onCancel }: Secret
   return (
     <form
       className="prompt"
-      aria-labelledby="secret-title"
+      aria-labelledby={`${formId}-title`}
       onSubmit={handleSubmit}
-      onKeyDown={(event) => event.key === 'Escape' && onCancel()}
     >
-      <div className="prompt__icon">
-        <Icon name="key" size={18} />
-      </div>
-      <h3 id="secret-title" className="prompt__title">
+      <Icon name="key" size={32} strokeWidth={1.4} />
+      <h3 id={`${formId}-title`} className="prompt__title">
         {message}
       </h3>
       <div className="field">
-        <label htmlFor="session-secret" className="field__label">
+        <label htmlFor={`${formId}-secret`} className="field__label">
           {label}
         </label>
         <input
-          id="session-secret"
+          id={`${formId}-secret`}
           className="input"
           type="password"
           autoComplete="off"
-          autoFocus
+          data-answer-focus
           value={secret}
           onChange={(event) => setSecret(event.target.value)}
         />
@@ -55,10 +55,10 @@ export const SecretPrompt = ({ secretKind, message, onSubmit, onCancel }: Secret
         {messages.secret.remember}
       </label>
       <div className="prompt__actions">
-        <button type="button" className="button button--ghost" onClick={onCancel}>
+        <button type="button" className="button button--secondary" aria-disabled={isDelayed || undefined} onClick={onCancel}>
           {messages.secret.cancel}
         </button>
-        <button type="submit" className="button button--primary" disabled={!secret}>
+        <button type="submit" className="button button--primary" disabled={!secret} aria-disabled={isDelayed || undefined}>
           {messages.secret.connect}
         </button>
       </div>
