@@ -5,12 +5,19 @@ export type IconName =
   | 'search'
   | 'plus'
   | 'chevron'
+  | 'chevronDown'
+  | 'upDown'
   | 'server'
+  | 'disconnected'
   | 'close'
+  | 'sidebar'
   | 'split'
+  | 'palette'
+  | 'more'
   | 'settings'
   | 'download'
   | 'warning'
+  | 'shield'
   | 'trash'
   | 'spinner'
   | 'minimize'
@@ -23,115 +30,79 @@ export type IconName =
   | 'folder'
   | 'file'
   | 'up'
-  | 'refresh'
-  | 'eye'
-  | 'folderPlus'
   | 'upload'
-  | 'folderUp'
   | 'snippet'
   | 'broadcast'
-  | 'square'
+  | 'eye'
   | 'record';
 
+const FOLDER = 'M3 7.5a2.5 2.5 0 0 1 2.5-2.5h3.6l2.2 2.3h7.2A2.5 2.5 0 0 1 21 9.8v6.7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z';
+const WINDOW = <rect x="3" y="4.5" width="18" height="15" rx="3.5" />;
+
 const PATHS: Record<IconName, ReactNode> = {
-  folderUp: (
-    <>
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      <path d="M12 16v-6M9 13l3-3 3 3" />
-    </>
-  ),
-  upload: (
-    <>
-      <path d="M12 15V4M7 9l5-5 5 5" />
-      <path d="M5 20h14" />
-    </>
-  ),
-  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
-  file: (
-    <>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-    </>
-  ),
-  up: <path d="M12 19V5M5 12l7-7 7 7" />,
-  refresh: (
-    <>
-      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
-      <path d="M20 5v6h-6" />
-    </>
-  ),
-  eye: (
-    <>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
-    </>
-  ),
-  folderPlus: (
-    <>
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      <path d="M12 10v6M9 13h6" />
-    </>
-  ),
-  check: <path d="M5 12l5 5 9-10" />,
-  record: <circle cx="12" cy="12" r="6" />,
-  square: <rect x="5" y="5" width="14" height="14" rx="3" />,
-  broadcast: (
-    <>
-      <circle cx="12" cy="12" r="1.6" />
-      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
-    </>
-  ),
-  snippet: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />,
-  tunnel: (
-    <>
-      <path d="M4 8h14l-3-3" />
-      <path d="M20 16H6l3 3" />
-    </>
-  ),
-  terminal: (
-    <>
-      <path d="M5 7l5 5-5 5" />
-      <path d="M13 17h6" />
-    </>
-  ),
+  terminal: <path d="M5 6.5l5.5 5.5L5 17.5M13 17.5h6.5" />,
   search: (
     <>
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M20 20l-4.8-4.8" />
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
-  chevron: <path d="M9 6l6 6-6 6" />,
+  chevron: <path d="M9 5.5l6.5 6.5L9 18.5" />,
+  chevronDown: <path d="M5.5 9l6.5 6.5L18.5 9" />,
+  upDown: <path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" />,
+  disconnected: <path d="M9 7H7.5a5 5 0 0 0 0 10H9M15 7h1.5a5 5 0 0 1 0 10H15M4.5 4.5l15 15" />,
   server: (
     <>
-      <rect x="3" y="4" width="18" height="7" rx="2" />
-      <rect x="3" y="13" width="18" height="7" rx="2" />
-      <path d="M7 7.5h.01M7 16.5h.01" />
+      <rect x="3" y="4.5" width="18" height="6.5" rx="2" />
+      <rect x="3" y="13" width="18" height="6.5" rx="2" />
+      <path d="M7 7.75h.01M7 16.25h.01" />
     </>
   ),
-  close: <path d="M6 6l12 12M18 6L6 18" />,
+  close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  sidebar: (
+    <>
+      {WINDOW}
+      <path d="M9.5 4.5v15" />
+    </>
+  ),
   split: (
     <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M12 4v16" />
+      {WINDOW}
+      <path d="M12 4.5v15" />
+    </>
+  ),
+  palette: (
+    <>
+      {WINDOW}
+      <path d="M3 9.5h18M7 13h6M7 16h9" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.1" />
+      <circle cx="12" cy="12" r="1.1" />
+      <circle cx="18.5" cy="12" r="1.1" />
     </>
   ),
   settings: (
     <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+      <path d="M10.21 5.54 L10.48 3.13 L13.52 3.13 L13.79 5.54 L15.30 6.17 L17.20 4.65 L19.35 6.80 L17.83 8.70 L18.46 10.21 L20.87 10.48 L20.87 13.52 L18.46 13.79 L17.83 15.30 L19.35 17.20 L17.20 19.35 L15.30 17.83 L13.79 18.46 L13.52 20.87 L10.48 20.87 L10.21 18.46 L8.70 17.83 L6.80 19.35 L4.65 17.20 L6.17 15.30 L5.54 13.79 L3.13 13.52 L3.13 10.48 L5.54 10.21 L6.17 8.70 L4.65 6.80 L6.80 4.65 L8.70 6.17 Z" />
+      <circle cx="12" cy="12" r="2.8" />
     </>
   ),
-  download: (
-    <>
-      <path d="M12 3v12M7 10l5 5 5-5" />
-      <path d="M5 21h14" />
-    </>
-  ),
+  download: <path d="M12 3.5v12M7 10.5l5 5 5-5M4 15.5v2.5a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-2.5" />,
+  upload: <path d="M12 15.5v-12M7 8.5l5-5 5 5M4 15.5v2.5a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-2.5" />,
   warning: (
     <>
-      <path d="M12 3l9.5 17h-19z" />
+      <path d="M12 3.5l9 16.5H3z" />
       <path d="M12 10v4M12 17h.01" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7.5 2.7v5.6c0 4.6-3 8-7.5 9.7-4.5-1.7-7.5-5.1-7.5-9.7V5.7z" />
+      <path d="M12 8v5M12 16.2h.01" />
     </>
   ),
   trash: (
@@ -157,10 +128,29 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   copy: (
     <>
-      <rect x="9" y="9" width="11" height="11" rx="2" />
-      <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2.8" />
+      <path d="M5.5 15.5A2 2 0 0 1 3.5 13.5v-7a3 3 0 0 1 3-3h7a2 2 0 0 1 2 2" />
     </>
   ),
+  tunnel: <path d="M4 8.5h16M16.5 5l3.5 3.5-3.5 3.5M20 15.5H4M7.5 12L4 15.5 7.5 19" />,
+  check: <path d="M5 12.5l5 5 9-10.5" />,
+  folder: <path d={FOLDER} />,
+  file: <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5zM14 3.5v5h5" />,
+  up: <path d="M12 19.5v-15M5.5 11L12 4.5l6.5 6.5" />,
+  snippet: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />,
+  broadcast: (
+    <>
+      <circle cx="12" cy="12" r="1.4" />
+      <path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  record: <circle cx="12" cy="12" r="6" />,
 };
 
 type IconProps = {
@@ -170,7 +160,7 @@ type IconProps = {
   className?: string;
 };
 
-export const Icon = ({ name, size = 16, strokeWidth = 2, className }: IconProps) => (
+export const Icon = ({ name, size = 16, strokeWidth = 1.7, className }: IconProps) => (
   <svg
     className={className}
     width={size}

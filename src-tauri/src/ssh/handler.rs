@@ -11,7 +11,9 @@ use tokio::sync::oneshot;
 
 use super::errors::HandlerError;
 use super::events::SessionEvent;
+use super::known_hosts_line::file_line;
 use super::message::Message;
+use super::recorded_keys;
 
 const HOST_KEY_PROMPT_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -50,6 +52,7 @@ impl ClientHandler {
             port: self.port,
             algorithm,
             fingerprint,
+            known_algorithms: recorded_keys::algorithms(&self.known_hosts, &self.host, self.port),
         });
         let accepted = matches!(
             tokio::time::timeout(HOST_KEY_PROMPT_TIMEOUT, receiver).await,
@@ -116,9 +119,12 @@ impl client::Handler for ClientHandler {
 
         match known_hosts::check_known_hosts_path(&self.host, self.port, key, &self.known_hosts) {
             Ok(true) => Ok(true),
-            Err(russh::keys::Error::KeyChanged { line }) => {
-                Err(HandlerError::HostKeyChanged { line, fingerprint })
-            }
+            Err(russh::keys::Error::KeyChanged { line }) => Err(HandlerError::HostKeyChanged {
+                host: self.host.clone(),
+                port: self.port,
+                line: file_line(&self.known_hosts, &self.host, self.port, line),
+                fingerprint,
+            }),
             Ok(false) | Err(_) => {
                 if !self
                     .ask_user(key.algorithm().as_str().to_string(), fingerprint)

@@ -1,4 +1,7 @@
+import { setTheme } from '@tauri-apps/api/app';
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { isMac } from '../ui/platform';
+import { announce, useShared } from '../sharedState';
 import { SettingsContext } from './SettingsContext';
 import type { ResolvedTheme, Settings, ThemePreference } from './types';
 
@@ -10,6 +13,7 @@ const DEFAULT_SETTINGS: Settings = {
   copyOnSelect: true,
   rightClickPaste: true,
   editorApp: '',
+  isSidebarHidden: false,
 };
 
 const isThemePreference = (value: unknown): value is ThemePreference =>
@@ -21,12 +25,13 @@ const readStoredSettings = (): Settings => {
     if (typeof stored !== 'object' || stored === null) {
       return DEFAULT_SETTINGS;
     }
-    const { theme, copyOnSelect, rightClickPaste, editorApp } = stored as Record<string, unknown>;
+    const { theme, copyOnSelect, rightClickPaste, editorApp, isSidebarHidden } = stored as Record<string, unknown>;
     return {
       theme: isThemePreference(theme) ? theme : DEFAULT_SETTINGS.theme,
       copyOnSelect: typeof copyOnSelect === 'boolean' ? copyOnSelect : DEFAULT_SETTINGS.copyOnSelect,
       rightClickPaste: typeof rightClickPaste === 'boolean' ? rightClickPaste : DEFAULT_SETTINGS.rightClickPaste,
       editorApp: typeof editorApp === 'string' ? editorApp : DEFAULT_SETTINGS.editorApp,
+      isSidebarHidden: typeof isSidebarHidden === 'boolean' ? isSidebarHidden : DEFAULT_SETTINGS.isSidebarHidden,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -63,11 +68,20 @@ type SettingsProviderProps = {
 export const SettingsProvider = ({ children }: SettingsProviderProps) => {
   const [settings, setSettings] = useState<Settings>(readStoredSettings);
   const systemResolved = useSystemTheme();
+  useShared<Settings>(STORAGE_KEY, setSettings);
   const resolvedTheme = settings.theme === 'system' ? systemResolved : settings.theme;
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
   }, [resolvedTheme]);
+
+  // The window's own material and the menus follow the same theme as the page.
+  const { theme } = settings;
+  useEffect(() => {
+    if (isMac) {
+      setTheme(theme === 'system' ? null : theme).catch((error: unknown) => console.warn('Could not set the theme', error));
+    }
+  }, [theme]);
 
   const value = useMemo(
     () => ({
@@ -77,6 +91,7 @@ export const SettingsProvider = ({ children }: SettingsProviderProps) => {
         setSettings((current) => {
           const next = { ...current, ...changes };
           storeSettings(next);
+          announce(STORAGE_KEY, next);
           return next;
         }),
     }),

@@ -45,7 +45,12 @@ impl ConnectError {
 pub enum HandlerError {
     Ssh(russh::Error),
     HostKeyRejected,
-    HostKeyChanged { line: usize, fingerprint: String },
+    HostKeyChanged {
+        host: String,
+        port: u16,
+        line: Option<usize>,
+        fingerprint: String,
+    },
     HostCertificateUnsupported,
 }
 
@@ -89,9 +94,19 @@ impl From<HandlerError> for ConnectError {
             HandlerError::HostKeyRejected => {
                 ConnectError::new(ErrorCode::HostKeyRejected, Message::HostKeyRejected)
             }
-            HandlerError::HostKeyChanged { line, fingerprint } => ConnectError::new(
+            HandlerError::HostKeyChanged {
+                host,
+                port,
+                line,
+                fingerprint,
+            } => ConnectError::new(
                 ErrorCode::HostKeyChanged,
-                Message::HostKeyChanged { fingerprint, line },
+                Message::HostKeyChanged {
+                    host,
+                    port,
+                    fingerprint,
+                    line,
+                },
             ),
             HandlerError::HostCertificateUnsupported => {
                 ConnectError::new(ErrorCode::Protocol, Message::HostCertificateUnsupported)

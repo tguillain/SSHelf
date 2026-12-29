@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { announce, useShared } from '../sharedState';
 import { en } from './en';
 import { fr } from './fr';
 import { LocaleContext } from './LocaleContext';
@@ -40,6 +41,8 @@ type LocaleProviderProps = {
 export const LocaleProvider = ({ children }: LocaleProviderProps) => {
   const [locale, setLocale] = useState<Locale>(initialLocale);
 
+  useShared<Locale>(STORAGE_KEY, setLocale);
+
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -50,6 +53,7 @@ export const LocaleProvider = ({ children }: LocaleProviderProps) => {
       messages: MESSAGES[locale],
       setLocale: (next: Locale) => {
         storeLocale(next);
+        announce(STORAGE_KEY, next);
         setLocale(next);
       },
     }),

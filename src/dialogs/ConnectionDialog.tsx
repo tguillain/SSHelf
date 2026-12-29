@@ -1,8 +1,10 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { AUTH_METHOD_ORDER, ENVIRONMENT_COLORS, ENVIRONMENT_ORDER } from '../connections/environments';
+import { useState, type FormEvent } from 'react';
+import { AUTH_METHOD_ORDER, ENVIRONMENT_ORDER } from '../connections/environments';
 import type { AuthMethod, Connection, Environment } from '../connections/types';
 import { useI18n } from '../i18n/useI18n';
-import { Icon } from '../ui/Icon';
+import { Overlay } from '../ui/Overlay';
+import { Segmented } from '../ui/Segmented';
+import { SelectField } from '../ui/SelectField';
 import { JumpField } from './JumpField';
 import {
   draftFromTunnel,
@@ -101,148 +103,119 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCa
     });
   };
 
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      onCancel();
-    }
-  };
-
   return (
-    <div className="overlay">
+    <Overlay onDismiss={onCancel}>
       <form
         className="dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="connection-dialog-title"
         onSubmit={handleSubmit}
-        onKeyDown={handleKeyDown}
       >
-        <div className="dialog__header">
-          <h2 id="connection-dialog-title" className="dialog__title">
-            {mode === 'edit' ? messages.dialog.editTitle : messages.dialog.title}
-          </h2>
-          <button type="button" className="button button--ghost button--icon" aria-label={messages.dialog.close} onClick={onCancel}>
-            <Icon name="close" size={14} strokeWidth={2.4} />
-          </button>
-        </div>
+        <h2 id="connection-dialog-title" className="dialog__title dialog__header">
+          {mode === 'edit' ? messages.dialog.editTitle : messages.dialog.title}
+        </h2>
 
         <div className="dialog__body">
-          <div className="field">
-            <label htmlFor="connection-name" className="field__label">
-              {messages.dialog.name}
-            </label>
-            <input
-              id="connection-name"
-              className="input"
-              placeholder={messages.dialog.namePlaceholder}
-              autoFocus
-              value={draft.name}
-              onChange={(event) => update('name', event.target.value)}
-            />
-          </div>
-          <div className="field-row">
-            <div className="field field--grow">
-              <label htmlFor="connection-host" className="field__label">
+          <div className="card">
+            <div className="card__row">
+              <label htmlFor="connection-name" className="card__label">
+                {messages.dialog.name}
+              </label>
+              <input
+                id="connection-name"
+                className="input input--wide"
+                placeholder={messages.dialog.namePlaceholder}
+                autoFocus
+                value={draft.name}
+                onChange={(event) => update('name', event.target.value)}
+              />
+            </div>
+            <div className="card__row">
+              <label htmlFor="connection-host" className="card__label">
                 {messages.dialog.host}
               </label>
               <input
                 id="connection-host"
-                className="input mono"
+                className="input input--wide mono"
                 placeholder={messages.dialog.hostPlaceholder}
                 value={draft.host}
                 onChange={(event) => update('host', event.target.value)}
               />
             </div>
-            <div className="field field--port">
-              <label htmlFor="connection-port" className="field__label">
+            <div className="card__row">
+              <label htmlFor="connection-port" className="card__label">
                 {messages.dialog.port}
               </label>
               <input
                 id="connection-port"
-                className="input mono"
+                className="input input--port mono"
                 inputMode="numeric"
                 aria-invalid={!isPortValid}
                 value={draft.port}
                 onChange={(event) => update('port', event.target.value.replace(/\D/g, '').slice(0, 5))}
               />
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="connection-user" className="field__label">
-              {messages.dialog.user}
-            </label>
-            <input
-              id="connection-user"
-              className="input mono"
-              placeholder="root"
-              value={draft.user}
-              aria-describedby={hasUppercaseUser ? 'connection-user-warning' : undefined}
-              onChange={(event) => update('user', event.target.value)}
-            />
-            {hasUppercaseUser && (
-              <p id="connection-user-warning" className="field__help field__help--warning" role="status">
-                {messages.dialog.userCaseWarning(trimmedUser.toLowerCase())}
-              </p>
-            )}
-          </div>
-          <fieldset className="field">
-            <legend className="field__label">{messages.dialog.group}</legend>
-            <div className="segmented">
-              {ENVIRONMENT_ORDER.map((environment) => (
-                <button
-                  key={environment}
-                  type="button"
-                  className={`segmented__option${draft.environment === environment ? ' segmented__option--selected' : ''}`}
-                  aria-pressed={draft.environment === environment}
-                  onClick={() => update('environment', environment)}
-                >
-                  <span className="tab__dot" style={{ background: ENVIRONMENT_COLORS[environment] }} />
-                  {messages.environments[environment].name}
-                </button>
-              ))}
+            <div className="card__row">
+              <label htmlFor="connection-user" className="card__label">
+                {messages.dialog.user}
+              </label>
+              <input
+                id="connection-user"
+                className="input input--wide mono"
+                placeholder="root"
+                value={draft.user}
+                aria-describedby={hasUppercaseUser ? 'connection-user-warning' : undefined}
+                onChange={(event) => update('user', event.target.value)}
+              />
             </div>
-          </fieldset>
-          <fieldset className="field">
-            <legend className="field__label">{messages.dialog.authentication}</legend>
-            <div className="segmented">
-              {AUTH_METHOD_ORDER.map((method) => (
-                <button
-                  key={method}
-                  type="button"
-                  className={`segmented__option${draft.auth === method ? ' segmented__option--selected' : ''}`}
-                  aria-pressed={draft.auth === method}
-                  onClick={() => update('auth', method)}
-                >
-                  {messages.auth.methods[method]}
-                </button>
-              ))}
+          </div>
+          {hasUppercaseUser && (
+            <p id="connection-user-warning" className="footnote footnote--warning" role="status">
+              {messages.dialog.userCaseWarning(trimmedUser.toLowerCase())}
+            </p>
+          )}
+
+          <div className="dialog__group">
+            <div className="card">
+              <div className="card__row">
+                <span className="card__label">{messages.dialog.group}</span>
+                <Segmented
+                  label={messages.dialog.group}
+                  value={draft.environment}
+                  options={ENVIRONMENT_ORDER.map((environment) => ({ value: environment, label: messages.environments[environment].name }))}
+                  onChange={(environment) => update('environment', environment)}
+                />
+              </div>
+              <div className="card__row">
+                <span className="card__label">{messages.dialog.authentication}</span>
+                <Segmented
+                  label={messages.dialog.authentication}
+                  value={draft.auth}
+                  options={AUTH_METHOD_ORDER.map((method) => ({ value: method, label: messages.auth.methods[method] }))}
+                  onChange={(method) => update('auth', method)}
+                />
+              </div>
+              {draft.auth === 'key' && (
+                <div className="card__row">
+                  <label htmlFor="connection-key" className="card__label">
+                    {messages.dialog.privateKey}
+                  </label>
+                  <SelectField id="connection-key" className="mono" value={draft.keyName} onChange={(keyName) => update('keyName', keyName)}>
+                    {keyChoices.map((key) => (
+                      <option key={key} value={key}>
+                        ~/.ssh/{key}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+              )}
             </div>
-            {draft.auth === 'key' && (
-              <>
-                <label htmlFor="connection-key" className="visually-hidden">
-                  {messages.dialog.privateKey}
-                </label>
-                <select
-                  id="connection-key"
-                  className="input mono"
-                  value={draft.keyName}
-                  onChange={(event) => update('keyName', event.target.value)}
-                >
-                  {keyChoices.map((key) => (
-                    <option key={key} value={key}>
-                      ~/.ssh/{key}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            {draft.auth === 'password' && (
-              <p className="field__help">{messages.dialog.passwordHelp}</p>
-            )}
-            {draft.auth === 'agent' && (
-              <p className="field__help">{messages.dialog.agentHelp}</p>
-            )}
-          </fieldset>
+            {draft.auth === 'password' && <p className="footnote">{messages.dialog.passwordHelp}</p>}
+            {draft.auth === 'agent' && <p className="footnote">{messages.dialog.agentHelp}</p>}
+            {draft.environment === 'prod' && <p className="footnote">{messages.dialog.productionHint}</p>}
+          </div>
+
           <JumpField
             connectionId={mode === 'edit' && initial ? initial.id : null}
             jumpVia={draft.jumpVia}
@@ -254,7 +227,7 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCa
         </div>
 
         <div className="dialog__footer">
-          <button type="button" className="button button--ghost" onClick={onCancel}>
+          <button type="button" className="button button--secondary" onClick={onCancel}>
             {messages.dialog.cancel}
           </button>
           <button type="submit" className="button button--primary" disabled={!canSave}>
@@ -262,6 +235,6 @@ export const ConnectionDialog = ({ mode, initial, privateKeys, connections, onCa
           </button>
         </div>
       </form>
-    </div>
+    </Overlay>
   );
 };

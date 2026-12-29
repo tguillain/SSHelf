@@ -1,7 +1,7 @@
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
-import { formatSize } from './paths';
+import { formatPercent, formatSize } from './paths';
 import { isFinished, type Transfer } from './useTransfers';
 
 type TransferListProps = {
@@ -16,7 +16,7 @@ const percentOf = (transfer: Transfer) =>
 const isMultiFile = (transfer: Transfer) => transfer.isFolder || transfer.filesTotal > 1;
 
 export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferListProps) => {
-  const { messages } = useI18n();
+  const { locale, messages } = useI18n();
   const text = messages.files;
 
   if (transfers.length === 0) {
@@ -30,7 +30,7 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
         return '…';
       case 'running': {
         const percent = percentOf(transfer);
-        const amount = percent === null ? formatSize(transfer.transferred) : `${percent}%`;
+        const amount = percent === null ? formatSize(transfer.transferred, locale) : formatPercent(percent, locale);
         return isMultiFile(transfer) ? `${amount} · ${text.filesProgress(transfer.filesDone, transfer.filesTotal)}` : amount;
       }
       case 'done':
@@ -50,7 +50,7 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
       <header className="transfers__header">
         <span>{text.transfers}</span>
         {transfers.some(isFinished) && (
-          <button type="button" className="button button--ghost transfers__clear" onClick={onClearFinished}>
+          <button type="button" className="link-button" onClick={onClearFinished}>
             {text.clearFinished}
           </button>
         )}
@@ -62,16 +62,19 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
           const skippedLinks = transfer.summary?.skippedLinks ?? 0;
           const isProblem = transfer.status === 'failed' || failedFiles.length > 0;
           const destination = transfer.summary?.destination ?? null;
+          // The progress of a single file fits on its own line.
+          const isShortStatus = transfer.status === 'running' && !isMultiFile(transfer);
           return (
             <li key={transfer.id} className={`transfers__item transfers__item--${isProblem ? 'problem' : transfer.status}`}>
               <div className="transfers__line">
-                <Icon name={transfer.direction === 'upload' ? 'up' : 'download'} size={13} className="transfers__direction" />
+                <Icon name={transfer.direction === 'upload' ? 'up' : 'download'} size={16} className="transfers__direction" />
                 {isMultiFile(transfer) && <Icon name="folder" size={13} className="transfers__direction" />}
                 <span className="transfers__name">{transfer.name}</span>
+                {isShortStatus && <span className="transfers__status">{statusText(transfer)}</span>}
                 {!isFinished(transfer) && (
                   <button
                     type="button"
-                    className="button button--ghost button--icon transfers__cancel"
+                    className="icon-button"
                     aria-label={text.cancelTransfer(transfer.name)}
                     title={text.cancelTransfer(transfer.name)}
                     onClick={() => onCancel(transfer)}
@@ -91,7 +94,7 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
                   <div className="transfers__fill" style={{ width: `${percent ?? 0}%` }} />
                 </div>
               )}
-              <div className={`transfers__status${isProblem ? ' transfers__status--problem' : ''}`}>
+              {!isShortStatus && <div className={`transfers__status${isProblem ? ' transfers__status--problem' : ''}`}>
                 <span>{statusText(transfer)}</span>
                 {transfer.status === 'done' && transfer.direction === 'download' && destination && (
                   <button
@@ -104,7 +107,7 @@ export const TransferList = ({ transfers, onCancel, onClearFinished }: TransferL
                     {text.showInFolder}
                   </button>
                 )}
-              </div>
+              </div>}
               {skippedLinks > 0 && <div className="transfers__note">{text.skippedLinks(skippedLinks)}</div>}
               {failedFiles.length > 0 && (
                 <details className="transfers__failures">

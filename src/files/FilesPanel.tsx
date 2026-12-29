@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { sftpCreateDir, sftpDelete, sftpHome, sftpList, sftpRename, type RemoteEntry } from '../backend';
 import { useI18n } from '../i18n/useI18n';
 import { useSettings } from '../settings/useSettings';
+import { restoreFocus } from '../ui/focus';
 import { Icon } from '../ui/Icon';
+import { anchorBelow, Menu, type MenuAnchor, type MenuItem } from '../ui/Menu';
 import { dropPositionScale } from '../ui/platform';
 import { baseName, formatModified, formatSize, isValidName, joinLocalPath, joinPath, parentPath } from './paths';
 import { TransferList } from './TransferList';
@@ -52,6 +54,8 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
   const [isBusy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<PendingUpload[]>([]);
   const [isDropTarget, setDropTarget] = useState(false);
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; items: MenuItem[] } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const panelRef = useRef<HTMLElement>(null);
   const pathRef = useRef<string | null>(null);
   const entriesRef = useRef<RemoteEntry[]>([]);
@@ -105,9 +109,27 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
 
   const edits = useEdits(sessionId);
 
+  // What had the focus when an inline form or confirmation opened, to give it back on close.
+  const inlineOrigin = useRef<HTMLElement | null>(null);
+  const openInline = (next: NonNullable<typeof editing>) => {
+    inlineOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setEditing(next);
+  };
+
+  useEffect(() => {
+    if (!editing && inlineOrigin.current) {
+      // A row's buttons are drawn again once its confirmation is gone.
+      const origin = inlineOrigin.current.isConnected
+        ? inlineOrigin.current
+        : panelRef.current?.querySelector<HTMLElement>('.files__actions [aria-haspopup="menu"]') ?? null;
+      restoreFocus(origin, document.activeElement, document.body);
+      inlineOrigin.current = null;
+    }
+  }, [editing]);
+
   const startEdit = (entry: RemoteEntry) => {
     if ((entry.size ?? 0) > BIG_FILE_BYTES && editing?.kind !== 'bigEdit') {
-      setEditing({ kind: 'bigEdit', entry });
+      openInline({ kind: 'bigEdit', entry });
       return;
     }
     setEditing(null);
@@ -273,75 +295,47 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       <div className="files__toolbar">
         <button
           type="button"
-          className="button button--ghost button--icon files__tool"
+          className="icon-button"
           aria-label={text.parent}
           title={text.parent}
           disabled={!isReady || path === '/'}
           onClick={() => path && void load(parentPath(path))}
         >
-          <Icon name="up" size={14} />
+          <Icon name="up" size={16} />
         </button>
         <span className="files__path mono" title={path ?? undefined}>
           {path ?? ''}
         </span>
-        <button
-          type="button"
-          className="button button--ghost button--icon files__tool"
-          aria-label={text.refresh}
-          title={text.refresh}
-          disabled={!isReady || isLoading}
-          onClick={() => path && void load(path)}
-        >
-          <Icon name="refresh" size={14} className={isLoading ? 'spin' : undefined} />
+        {isLoading && <Icon name="spinner" size={14} strokeWidth={2.4} className="spin" />}
+        <button type="button" className="icon-button" aria-label={text.upload} title={text.upload} disabled={!isReady} onClick={() => void chooseUploads(false)}>
+          <Icon name="upload" size={16} />
         </button>
         <button
           type="button"
-          className="button button--ghost button--icon files__tool"
-          aria-label={text.newFolder}
-          title={text.newFolder}
-          disabled={!isReady}
-          onClick={() => setEditing({ kind: 'newFolder', name: '' })}
+          className="icon-button"
+          aria-label={text.more}
+          title={text.more}
+          aria-haspopup="menu"
+          onClick={(event) =>
+            setMenu({
+              anchor: anchorBelow(event.currentTarget),
+              items: [
+                ...(isReady
+                  ? ([
+                      { kind: 'action', label: text.refresh, onSelect: () => path && void load(path) },
+                      { kind: 'action', label: text.newFolder, onSelect: () => openInline({ kind: 'newFolder', name: '' }) },
+                      { kind: 'action', label: text.uploadFolder, onSelect: () => void chooseUploads(true) },
+                    ] satisfies MenuItem[])
+                  : []),
+                { kind: 'action', label: showHidden ? text.hideHidden : text.showHidden, onSelect: () => setShowHidden((shown) => !shown) },
+              ],
+            })
+          }
         >
-          <Icon name="folderPlus" size={14} />
+          <Icon name="more" size={16} />
         </button>
-        <button
-          type="button"
-          className="button button--ghost button--icon files__tool"
-          aria-label={text.upload}
-          title={text.upload}
-          disabled={!isReady}
-          onClick={() => void chooseUploads(false)}
-        >
-          <Icon name="upload" size={14} />
-        </button>
-        <button
-          type="button"
-          className="button button--ghost button--icon files__tool"
-          aria-label={text.uploadFolder}
-          title={text.uploadFolder}
-          disabled={!isReady}
-          onClick={() => void chooseUploads(true)}
-        >
-          <Icon name="folderUp" size={14} />
-        </button>
-        <button
-          type="button"
-          className={`button button--ghost button--icon files__tool${showHidden ? ' files__tool--on' : ''}`}
-          aria-label={showHidden ? text.hideHidden : text.showHidden}
-          aria-pressed={showHidden}
-          title={showHidden ? text.hideHidden : text.showHidden}
-          onClick={() => setShowHidden((shown) => !shown)}
-        >
-          <Icon name="eye" size={14} />
-        </button>
-        <button
-          type="button"
-          className="button button--ghost button--icon files__tool"
-          aria-label={text.close}
-          title={text.close}
-          onClick={onClose}
-        >
-          <Icon name="close" size={13} strokeWidth={2.2} />
+        <button type="button" className="icon-button" aria-label={text.close} title={text.close} onClick={onClose}>
+          <Icon name="close" size={16} />
         </button>
       </div>
 
@@ -355,10 +349,10 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
         <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.conflict(conflicts[0].name)}>
           <p>{conflicts[0].existingIsFolder ? text.conflictFolder(conflicts[0].name) : text.conflict(conflicts[0].name)}</p>
           <div className="files__actions">
-            <button type="button" className="button button--outline" onClick={() => resolveConflict(true)}>
+            <button type="button" className="button button--secondary button--small" onClick={() => resolveConflict(true)}>
               {conflicts[0].existingIsFolder ? text.merge : text.replace}
             </button>
-            <button type="button" className="button button--ghost" autoFocus onClick={() => resolveConflict(false)}>
+            <button type="button" className="button button--secondary button--small" autoFocus onClick={() => resolveConflict(false)}>
               {text.skip}
             </button>
           </div>
@@ -375,10 +369,10 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
             value={editing.name}
             onChange={(event) => setEditing({ kind: 'newFolder', name: event.target.value })}
           />
-          <button type="submit" className="button button--primary" disabled={isBusy}>
+          <button type="submit" className="button button--primary button--small" disabled={isBusy}>
             {text.create}
           </button>
-          <button type="button" className="button button--ghost" onClick={() => setEditing(null)}>
+          <button type="button" className="button button--secondary button--small" onClick={() => setEditing(null)}>
             {text.cancel}
           </button>
         </form>
@@ -403,7 +397,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                     onChange={(event) => setEditing({ kind: 'rename', entry, name: event.target.value })}
                     onFocus={(event) => event.target.select()}
                   />
-                  <button type="submit" className="button button--primary" disabled={isBusy}>
+                  <button type="submit" className="button button--primary button--small" disabled={isBusy}>
                     {text.save}
                   </button>
                 </form>
@@ -419,7 +413,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                 >
                   <Icon
                     name={entry.kind === 'dir' ? 'folder' : 'file'}
-                    size={15}
+                    size={16}
                     className={entry.kind === 'dir' ? 'files__icon files__icon--dir' : 'files__icon'}
                   />
                   <span className="files__name">
@@ -427,7 +421,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                     {entry.isLink && <span className="files__link"> → {text.link}</span>}
                   </span>
                   <span className="files__meta">
-                    {entry.kind === 'file' && entry.size !== null ? formatSize(entry.size) : ''}
+                    {entry.kind === 'file' && entry.size !== null ? formatSize(entry.size, locale) : ''}
                   </span>
                   <span className="files__meta files__date">
                     {entry.modified ? formatModified(entry.modified, locale) : ''}
@@ -437,53 +431,57 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
               {isSelected && !isRenaming && editing?.kind !== 'delete' && editing?.kind !== 'bigEdit' && (
                 <div className="files__actions">
                   {entry.kind === 'file' && (
-                    <button type="button" className="button button--outline files__primary" onClick={() => startEdit(entry)}>
+                    <button type="button" className="button button--secondary button--small" onClick={() => startEdit(entry)}>
                       {text.edit}
                     </button>
                   )}
                   {entry.kind !== 'other' && (
-                    <button type="button" className="button button--outline" onClick={() => void startDownload(entry)}>
+                    <button type="button" className="button button--secondary button--small" onClick={() => void startDownload(entry)}>
                       {text.download}
                     </button>
                   )}
                   <button
                     type="button"
-                    className="button button--outline"
-                    onClick={() => setEditing({ kind: 'rename', entry, name: entry.name })}
+                    className="icon-button"
+                    aria-label={text.rowMore}
+                    title={text.rowMore}
+                    aria-haspopup="menu"
+                    onClick={(event) =>
+                      setMenu({
+                        anchor: anchorBelow(event.currentTarget),
+                        items: [
+                          { kind: 'action', label: text.rename, onSelect: () => openInline({ kind: 'rename', entry, name: entry.name }) },
+                          { kind: 'action', label: text.delete, onSelect: () => openInline({ kind: 'delete', entry }) },
+                        ],
+                      })
+                    }
                   >
-                    {text.rename}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--outline files__danger"
-                    onClick={() => setEditing({ kind: 'delete', entry })}
-                  >
-                    {text.delete}
+                    <Icon name="more" size={16} />
                   </button>
                 </div>
               )}
               {editing?.kind === 'bigEdit' && editing.entry.path === entry.path && (
-                <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.edit}>
-                  <p>{text.bigFile(entry.name, formatSize(entry.size ?? 0))}</p>
+                <div className="files__confirm files__confirm--top" role="alertdialog" aria-label={text.edit} onKeyDown={handleEditKey}>
+                  <p>{text.bigFile(entry.name, formatSize(entry.size ?? 0, locale))}</p>
                   <div className="files__actions">
-                    <button type="button" className="button button--outline" onClick={() => startEdit(entry)}>
+                    <button type="button" className="button button--secondary button--small" onClick={() => startEdit(entry)}>
                       {text.openAnyway}
                     </button>
-                    <button type="button" className="button button--ghost" autoFocus onClick={() => setEditing(null)}>
+                    <button type="button" className="button button--secondary button--small" autoFocus onClick={() => setEditing(null)}>
                       {text.cancel}
                     </button>
                   </div>
                 </div>
               )}
               {editing?.kind === 'delete' && editing.entry.path === entry.path && (
-                <div className="files__confirm" role="alertdialog" aria-label={text.delete}>
+                <div className="files__confirm" role="alertdialog" aria-label={text.delete} onKeyDown={handleEditKey}>
                   <p>
                     {entry.kind === 'dir' ? text.confirmDeleteFolder(entry.name) : text.confirmDeleteFile(entry.name)}
                   </p>
                   <div className="files__actions">
                     <button
                       type="button"
-                      className="button button--outline files__danger"
+                      className="button button--danger button--small"
                       disabled={isBusy}
                       onClick={() =>
                         sessionId && void run(() => sftpDelete(sessionId, entry.path, entry.kind === 'dir' && !entry.isLink))
@@ -491,7 +489,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
                     >
                       {text.confirmDelete}
                     </button>
-                    <button type="button" className="button button--ghost" autoFocus onClick={() => setEditing(null)}>
+                    <button type="button" className="button button--secondary button--small" autoFocus onClick={() => setEditing(null)}>
                       {text.cancel}
                     </button>
                   </div>
@@ -504,6 +502,7 @@ export const FilesPanel = ({ sessionId, onClose }: FilesPanelProps) => {
       </div>
       <EditList edits={edits.edits} onResolve={edits.resolve} onStop={edits.stop} />
       <TransferList transfers={transfers.transfers} onCancel={transfers.cancel} onClearFinished={transfers.clearFinished} />
+      {menu && <Menu label={text.title} items={menu.items} anchor={menu.anchor} onClose={closeMenu} />}
     </aside>
   );
 };

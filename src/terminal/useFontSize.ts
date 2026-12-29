@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { announce, useShared } from '../sharedState';
 
 const STORAGE_KEY = 'sshelf.fontSize';
 const DEFAULT_SIZE = 13;
@@ -27,10 +28,13 @@ const storeSize = (size: number) => {
 export const useFontSize = () => {
   const [fontSize, setFontSize] = useState(readStoredSize);
 
+  useShared<number>(STORAGE_KEY, setFontSize);
+
   const applySize = useCallback((next: (current: number) => number) => {
     setFontSize((current) => {
       const size = clamp(next(current));
       storeSize(size);
+      announce(STORAGE_KEY, size);
       return size;
     });
   }, []);

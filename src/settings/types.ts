@@ -7,6 +7,7 @@ export type Settings = {
   copyOnSelect: boolean;
   rightClickPaste: boolean;
   editorApp: string;
+  isSidebarHidden: boolean;
 };
 
 export type SettingsContextValue = {

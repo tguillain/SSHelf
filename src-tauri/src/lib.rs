@@ -5,6 +5,7 @@ mod output;
 mod secrets;
 mod ssh;
 mod ssh_config;
+mod windows;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,7 +23,10 @@ pub fn run() {
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             #[cfg(target_os = "macos")]
-            app_menu::install(app.handle(), "en")?;
+            {
+                app_menu::install(app.handle(), "en")?;
+                windows::open_main(app.handle())?;
+            }
             if let Ok(root) = ssh::edit::edits_root(app.handle()) {
                 ssh::edit::clean_stale_edits(&root);
             }
@@ -30,6 +34,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_menu::set_menu_locale,
+            windows::open_settings_window,
             connections::load_connections,
             connections::save_connections,
             ssh_config::import_ssh_config,

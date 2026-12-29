@@ -5,25 +5,22 @@ import { useI18n } from '../i18n/useI18n';
 import type { SessionStatus } from '../sessions/useSessions';
 import type { TunnelDisplayStatus } from '../tunnels/useTunnels';
 import { Icon } from '../ui/Icon';
-import { paletteShortcut } from '../ui/platform';
+import { anchorBelow, type MenuAnchor } from '../ui/Menu';
+import { isMac } from '../ui/platform';
 import { ConnectionRow } from './ConnectionRow';
 
 type SidebarProps = {
   connections: Connection[];
-  activeConnectionId: string | null;
+  selectedId: string | null;
+  menuId: string | null;
   searchRef: RefObject<HTMLInputElement | null>;
   statusOf: (connectionId: string) => SessionStatus | null;
   tunnelStatusOf: (connectionId: string) => TunnelDisplayStatus | null;
-  importMessage: string | null;
   onOpen: (connectionId: string) => void;
   onOpenNew: (connectionId: string) => void;
-  onDelete: (connectionId: string) => void;
-  onEdit: (connection: Connection) => void;
-  onDuplicate: (connection: Connection) => void;
-  onToggleTunnels: (connection: Connection) => void;
-  onNew: () => void;
-  onImport: () => void;
-  onOpenPalette: () => void;
+  onMenu: (connectionId: string, anchor: MenuAnchor) => void;
+  onAdd: (anchor: MenuAnchor) => void;
+  onHide: () => void;
 };
 
 const matches = (connection: Connection, query: string) =>
@@ -31,22 +28,19 @@ const matches = (connection: Connection, query: string) =>
 
 export const Sidebar = ({
   connections,
-  activeConnectionId,
+  selectedId,
+  menuId,
   searchRef,
   statusOf,
   tunnelStatusOf,
-  importMessage,
   onOpen,
   onOpenNew,
-  onDelete,
-  onEdit,
-  onDuplicate,
-  onToggleTunnels,
-  onNew,
-  onImport,
-  onOpenPalette,
+  onMenu,
+  onAdd,
+  onHide,
 }: SidebarProps) => {
   const { messages } = useI18n();
+  const text = messages.sidebar;
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<Environment, boolean>>({ prod: false, staging: false, perso: false });
   const normalizedQuery = query.trim().toLowerCase();
@@ -63,51 +57,50 @@ export const Sidebar = ({
     setCollapsed((current) => ({ ...current, [environment]: !current[environment] }));
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar__top">
-        <div className="search">
-          <Icon name="search" size={15} />
-          <input
-            ref={searchRef}
-            type="search"
-            className="search__input"
-            aria-label={messages.sidebar.searchLabel}
-            placeholder={messages.sidebar.searchPlaceholder}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <button
-            type="button"
-            className="search__shortcut"
-            title={messages.palette.open(paletteShortcut)}
-            aria-label={messages.palette.open(paletteShortcut)}
-            onClick={onOpenPalette}
-          >
-            {paletteShortcut}
+    <aside className="sidebar" aria-label={text.label}>
+      <div className="sidebar__header" data-tauri-drag-region>
+        {isMac ? (
+          <span className="traffic-space" data-tauri-drag-region />
+        ) : (
+          <div className="brand" data-tauri-drag-region>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="24" height="24" rx="5.5" fill="#4FD1A5" />
+              <path d="M7 7.5l4.5 4.5L7 16.5M13 16.5h4.5" fill="none" stroke="#0D1117" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span data-tauri-drag-region>SSHelf</span>
+          </div>
+        )}
+        <div className="sidebar__buttons">
+          <button type="button" className="icon-button icon-button--large" aria-label={text.add} title={text.add} aria-haspopup="menu" onClick={(event) => onAdd(anchorBelow(event.currentTarget))}>
+            <Icon name="plus" size={18} />
+          </button>
+          <button type="button" className="icon-button icon-button--large" aria-label={text.hide} title={text.hide} onClick={onHide}>
+            <Icon name="sidebar" size={18} />
           </button>
         </div>
-        <button type="button" className="button button--primary button--block" onClick={onNew}>
-          <Icon name="plus" size={15} strokeWidth={2.4} />
-          {messages.sidebar.newConnection}
-        </button>
       </div>
 
-      <nav className="sidebar__list" aria-label={messages.sidebar.listLabel}>
+      <label className="search">
+        <Icon name="search" size={15} />
+        <input
+          ref={searchRef}
+          type="search"
+          className="search__input"
+          aria-label={text.searchLabel}
+          placeholder={text.searchPlaceholder}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+
+      <nav className="sidebar__list" aria-label={text.listLabel}>
         {groups.map((group) => {
           const isOpen = Boolean(normalizedQuery) || !collapsed[group.environment];
           return (
             <div className="group" key={group.environment}>
-              <button
-                type="button"
-                className="group__header"
-                aria-expanded={isOpen}
-                onClick={() => toggleGroup(group.environment)}
-              >
-                <span className={`group__chevron${isOpen ? ' group__chevron--open' : ''}`}>
-                  <Icon name="chevron" size={12} strokeWidth={2.6} />
-                </span>
+              <button type="button" className="group__header" aria-expanded={isOpen} onClick={() => toggleGroup(group.environment)}>
                 <span className="group__name">{messages.environments[group.environment].name}</span>
-                <span className="group__count">{group.items.length}</span>
+                <Icon name="chevronDown" size={12} strokeWidth={2.2} className="group__chevron" />
               </button>
               {isOpen &&
                 group.items.map((connection) => (
@@ -117,32 +110,19 @@ export const Sidebar = ({
                     status={statusOf(connection.id)}
                     tunnelStatus={tunnelStatusOf(connection.id)}
                     jumpName={connection.jumpVia ? (namesById.get(connection.jumpVia) ?? null) : null}
-                    isActive={connection.id === activeConnectionId}
+                    isSelected={connection.id === selectedId}
+                    hasMenu={connection.id === menuId}
                     onOpen={() => onOpen(connection.id)}
                     onOpenNew={() => onOpenNew(connection.id)}
-                    onDelete={() => onDelete(connection.id)}
-                    onEdit={() => onEdit(connection)}
-                    onDuplicate={() => onDuplicate(connection)}
-                    onToggleTunnels={() => onToggleTunnels(connection)}
+                    onMenu={(anchor) => onMenu(connection.id, anchor)}
                   />
                 ))}
             </div>
           );
         })}
-        {connections.length === 0 && (
-          <p className="sidebar__hint">{messages.sidebar.noServers}</p>
-        )}
-        {connections.length > 0 && groups.length === 0 && (
-          <p className="sidebar__hint">{messages.sidebar.noMatch(query)}</p>
-        )}
+        {connections.length === 0 && <p className="sidebar__hint">{text.noServers}</p>}
+        {connections.length > 0 && groups.length === 0 && <p className="sidebar__hint">{text.noMatch(query)}</p>}
       </nav>
-
-      <div className="sidebar__footer">
-        <button type="button" className="button button--ghost sidebar__import" onClick={onImport}>
-          <Icon name="download" size={15} />
-          <span className="sidebar__import-label">{importMessage ?? messages.sidebar.importConfig}</span>
-        </button>
-      </div>
     </aside>
   );
 };

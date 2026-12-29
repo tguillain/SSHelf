@@ -47,6 +47,7 @@ const context = (overrides: Partial<PaletteContext> = {}): PaletteContext => {
     isBroadcasting: false,
     isRecording: false,
     saveOutputShortcut: '⌘S',
+    isSidebarHidden: false,
     canSendSnippets: true,
     messages: en,
     actions,

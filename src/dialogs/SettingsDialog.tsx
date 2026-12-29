@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import type { Locale } from '../i18n/types';
 import type { ThemePreference } from '../settings/types';
@@ -9,7 +8,9 @@ import type { Connection } from '../connections/types';
 import { SnippetsSection } from '../snippets/SnippetsSection';
 import type { Snippet } from '../snippets/types';
 import { Icon } from '../ui/Icon';
+import { Overlay } from '../ui/Overlay';
 import { shortcutLabel } from '../ui/platform';
+import { Segmented } from '../ui/Segmented';
 
 type SettingsDialogProps = {
   fontSize: number;
@@ -51,33 +52,21 @@ export const SettingsDialog = ({
   const { settings, updateSettings } = useSettings();
   const text = messages.settings;
 
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      onClose();
-    }
-  };
-
   return (
-    <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div
-        className="dialog dialog--settings"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        onKeyDown={handleKeyDown}
-      >
+    <Overlay name="settings" onDismiss={onClose} dismissOnBackdrop>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div className="dialog__header">
           <h2 id="settings-title" className="dialog__title">
             {text.title}
           </h2>
           <button
             type="button"
-            className="button button--ghost button--icon"
+            className="icon-button"
             aria-label={text.close}
             autoFocus={!startWithNewSnippet}
             onClick={onClose}
           >
-            <Icon name="close" size={14} strokeWidth={2.4} />
+            <Icon name="close" size={16} />
           </button>
         </div>
 
@@ -88,37 +77,22 @@ export const SettingsDialog = ({
             </h3>
             <fieldset className="field">
               <legend className="field__label">{text.theme}</legend>
-              <div className="segmented">
-                {THEME_ORDER.map((theme) => (
-                  <button
-                    key={theme}
-                    type="button"
-                    className={`segmented__option${settings.theme === theme ? ' segmented__option--selected' : ''}`}
-                    aria-pressed={settings.theme === theme}
-                    onClick={() => updateSettings({ theme })}
-                  >
-                    {text.themes[theme]}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label={text.theme}
+                value={settings.theme}
+                options={THEME_ORDER.map((theme) => ({ value: theme, label: text.themes[theme] }))}
+                onChange={(theme) => updateSettings({ theme })}
+              />
               <p className="field__help">{text.themeHelp}</p>
             </fieldset>
             <fieldset className="field">
               <legend className="field__label">{text.language}</legend>
-              <div className="segmented">
-                {LANGUAGES.map((language) => (
-                  <button
-                    key={language.locale}
-                    type="button"
-                    lang={language.locale}
-                    className={`segmented__option${locale === language.locale ? ' segmented__option--selected' : ''}`}
-                    aria-pressed={locale === language.locale}
-                    onClick={() => setLocale(language.locale)}
-                  >
-                    {language.name}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label={text.language}
+                value={locale}
+                options={LANGUAGES.map((language) => ({ value: language.locale, label: language.name, lang: language.locale }))}
+                onChange={setLocale}
+              />
             </fieldset>
           </section>
 
@@ -133,28 +107,29 @@ export const SettingsDialog = ({
               <div className="settings__stepper" role="group" aria-labelledby="settings-font-size">
                 <button
                   type="button"
-                  className="button button--outline button--icon"
+                  className="button button--secondary button--icon"
                   aria-label={text.fontSizeDecrease}
                   onClick={onZoomOut}
                 >
-                  <Icon name="minimize" size={14} strokeWidth={2.4} />
+                  <Icon name="minimize" size={14} />
                 </button>
                 <output className="settings__value mono" aria-live="polite">
                   {text.fontSizeValue(fontSize)}
                 </output>
                 <button
                   type="button"
-                  className="button button--outline button--icon"
+                  className="button button--secondary button--icon"
                   aria-label={text.fontSizeIncrease}
                   onClick={onZoomIn}
                 >
-                  <Icon name="plus" size={14} strokeWidth={2.4} />
+                  <Icon name="plus" size={14} />
                 </button>
-                <button type="button" className="button button--ghost" onClick={onResetZoom}>
+                <button type="button" className="button button--secondary" onClick={onResetZoom}>
                   {text.fontSizeReset}
                 </button>
               </div>
               <p className="field__help">{text.fontSizeHelp(shortcutLabel('+'), shortcutLabel('−'))}</p>
+              <p className="field__help">{text.terminalInfo}</p>
             </div>
           </section>
 
@@ -229,6 +204,6 @@ export const SettingsDialog = ({
           />
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 };

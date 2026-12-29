@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseName, formatSize, isValidName, joinLocalPath, joinPath, parentPath } from './paths';
+import { baseName, formatPercent, formatSize, isValidName, joinLocalPath, joinPath, parentPath } from './paths';
 
 describe('remote paths', () => {
   it('joins a folder and a name with exactly one slash', () => {
@@ -48,5 +48,15 @@ describe('file sizes', () => {
     expect(formatSize(2150)).toBe('2.1 KB');
     expect(formatSize(52_428_800)).toBe('50 MB');
     expect(formatSize(1.5 * 1024 ** 3)).toBe('1.5 GB');
+  });
+});
+
+describe('French file sizes', () => {
+  it('uses octets, a decimal comma and a spaced percent sign', () => {
+    expect(formatSize(512, 'fr')).toBe('512 o');
+    expect(formatSize(2150, 'fr')).toBe('2,1 Ko');
+    expect(formatSize(2_516_582, 'fr')).toBe('2,4 Mo');
+    expect(formatPercent(62, 'fr')).toBe('62\u00a0%');
+    expect(formatPercent(62, 'en')).toBe('62%');
   });
 });

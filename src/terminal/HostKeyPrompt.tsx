@@ -1,40 +1,66 @@
+import { useContext, useId } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import { Icon } from '../ui/Icon';
+import { DelayedRequestContext } from '../ui/Overlay';
 
 type HostKeyPromptProps = {
   host: string;
   algorithm: string;
   fingerprint: string;
+  /** `null` for a server never seen. */
+  knownAlgorithms: string[] | null;
   onAnswer: (accept: boolean) => void;
 };
 
-export const HostKeyPrompt = ({ host, algorithm, fingerprint, onAnswer }: HostKeyPromptProps) => {
+export const HostKeyPrompt = ({ host, algorithm, fingerprint, knownAlgorithms, onAnswer }: HostKeyPromptProps) => {
   const { messages } = useI18n();
+  const isDelayed = useContext(DelayedRequestContext);
+  const id = useId();
+  // Return must not accept a key that may be someone else's.
+  const isOtherKey = knownAlgorithms !== null;
+
+  const answer = (accept: boolean) => {
+    const isDefault = accept !== isOtherKey;
+    return (
+      <button
+        key={String(accept)}
+        type="button"
+        className={`button button--${isDefault ? 'primary' : 'secondary'}`}
+        data-answer-focus={isDefault || undefined}
+        aria-disabled={isDelayed || undefined}
+        onClick={() => onAnswer(accept)}
+      >
+        {accept ? messages.hostKey.trust : messages.hostKey.refuse}
+      </button>
+    );
+  };
+  // The default answer is on the right, as on macOS.
+  const refuse = answer(false);
+  const trust = answer(true);
 
   return (
-  <div className="prompt" role="alertdialog" aria-labelledby="host-key-title" aria-describedby="host-key-text">
-    <div className="prompt__icon prompt__icon--warning">
-      <Icon name="warning" size={18} />
-    </div>
-    <h3 id="host-key-title" className="prompt__title">
-      {messages.hostKey.title(host)}
+  <div className="prompt" role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
+    <Icon name="shield" size={36} strokeWidth={1.4} />
+    <h3 id={`${id}-title`} className="prompt__title">
+      {isOtherKey ? messages.hostKey.otherKeyTitle(host) : messages.hostKey.title(host)}
     </h3>
-    <p id="host-key-text" className="prompt__text">
-      {messages.hostKey.text}
+    <p id={`${id}-text`} className="prompt__text">
+      {isOtherKey ? messages.hostKey.otherKeyText : messages.hostKey.text}
     </p>
     <dl className="prompt__facts">
-      <dt>{messages.hostKey.algorithm}</dt>
+      {knownAlgorithms && knownAlgorithms.length > 0 && (
+        <>
+          <dt>{messages.hostKey.knownKey}</dt>
+          <dd className="mono">{knownAlgorithms.join(', ')}</dd>
+        </>
+      )}
+      <dt>{isOtherKey ? messages.hostKey.receivedKey : messages.hostKey.algorithm}</dt>
       <dd className="mono">{algorithm}</dd>
       <dt>{messages.hostKey.fingerprint}</dt>
       <dd className="mono prompt__fingerprint">{fingerprint}</dd>
     </dl>
     <div className="prompt__actions">
-      <button type="button" className="button button--ghost" onClick={() => onAnswer(false)}>
-        {messages.hostKey.refuse}
-      </button>
-      <button type="button" className="button button--primary" autoFocus onClick={() => onAnswer(true)}>
-        {messages.hostKey.trust}
-      </button>
+      {isOtherKey ? [trust, refuse] : [refuse, trust]}
     </div>
   </div>
   );

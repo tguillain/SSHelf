@@ -20,6 +20,7 @@ import { formatBackendMessage, type BackendMessage } from '../i18n/backendMessag
 import type { Messages } from '../i18n/types';
 import type { SessionStatus } from '../sessions/useSessions';
 import { authFailureHints } from './authHints';
+import type { ChangedHostKey } from './HostKeyChanged';
 
 const paint = (code: string) => (text: string) => `\x1b[${code}m${text}\x1b[0m`;
 const dim = paint('90');
@@ -33,13 +34,14 @@ const NEWLINE = '\r\n';
 export type SecretKind = 'password' | 'passphrase';
 
 export type SessionPrompt =
-  | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string; knownAlgorithms: string[] | null }
   | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage; connectionId: string }
   | { kind: 'questions'; server: string; name: string; instructions: string; questions: AuthQuestion[] };
 
 export type SessionCallbacks = {
   currentRoute: () => RouteResult;
   onStatus: (status: SessionStatus) => void;
+  onHostKeyChanged: (change: ChangedHostKey | null) => void;
   onPrompt: (prompt: SessionPrompt | null) => void;
   messages: () => Messages;
   onInput: (data: string) => void;
@@ -54,6 +56,7 @@ export type SshSession = {
   dispose: () => void;
   currentSessionId: () => string | null;
   write: (data: string) => void;
+  retry: () => void;
 };
 
 type Phase = 'connecting' | 'connected' | 'closed' | 'disposed';
@@ -135,6 +138,7 @@ export const createSshSession = (
     clearRetryTimer();
     const id = crypto.randomUUID();
     sessionId = id;
+    callbacks.onHostKeyChanged(null);
     setPhase('connecting');
     const route = callbacks.currentRoute();
     if (!route.ok) {
@@ -168,6 +172,7 @@ export const createSshSession = (
           port: event.port,
           algorithm: event.algorithm,
           fingerprint: event.fingerprint,
+          knownAlgorithms: event.knownAlgorithms,
         });
       } else {
         if (phase === 'connected' && isDropped(event.reason)) {
@@ -243,6 +248,10 @@ export const createSshSession = (
         return;
       }
       retryAttempt = null;
+      if (error.message.key === 'hostKeyChanged') {
+        const { host, fingerprint, line } = error.message;
+        callbacks.onHostKeyChanged({ host, fingerprint, line });
+      }
       const hints = error.code === 'authFailed' ? authFailureHints(error.message, callbacks.messages().terminal.authHelp) : [];
       showClosed(`✗ ${describe(error.message)}`, red, hints);
     }
@@ -310,6 +319,13 @@ export const createSshSession = (
     write: (data) => {
       if (phase === 'connected' && sessionId) {
         void sshWrite(sessionId, data);
+      }
+    },
+    retry: () => {
+      if (phase === 'closed') {
+        clearRetryTimer();
+        terminal.write(NEWLINE);
+        void connect();
       }
     },
     dispose: () => {

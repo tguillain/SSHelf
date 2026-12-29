@@ -25,9 +25,11 @@ export const setMenuLocale = (locale: Locale) => invoke<void>('set_menu_locale',
 
 export const onOpenSettings = (handler: () => void) => listen('open-settings', handler);
 
+export const openSettingsWindow = (tab: string, title: string) => invoke<void>('open_settings_window', { tab, title });
+
 export type SessionEvent =
   | { kind: 'progress'; message: BackendMessage }
-  | { kind: 'hostKeyPrompt'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'hostKeyPrompt'; host: string; port: number; algorithm: string; fingerprint: string; knownAlgorithms: string[] | null }
   | { kind: 'authPrompt'; server: string; name: string; instructions: string; questions: AuthQuestion[] }
   | { kind: 'closed'; reason: BackendMessage };
 

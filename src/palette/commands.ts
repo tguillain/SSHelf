@@ -44,6 +44,7 @@ export type PaletteActions = {
   newSnippet: () => void;
   toggleBroadcast: () => void;
   openBackup: () => void;
+  toggleSidebar: () => void;
   saveOutput: () => void;
   toggleRecording: () => void;
 };
@@ -63,6 +64,7 @@ export type PaletteContext = {
   isRecording: boolean;
   saveOutputShortcut: string;
   canSendSnippets: boolean;
+  isSidebarHidden: boolean;
   messages: Messages;
   actions: PaletteActions;
 };
@@ -249,6 +251,14 @@ export const buildCommands = (context: PaletteContext): Command[] => {
       });
     }
   }
+  commands.push({
+    id: 'action:sidebar',
+    group: 'actions',
+    title: context.isSidebarHidden ? messages.sidebar.show : messages.sidebar.hide,
+    icon: 'sidebar',
+    isPrimary: false,
+    run: actions.toggleSidebar,
+  });
   commands.push({
     id: 'action:language',
     group: 'actions',

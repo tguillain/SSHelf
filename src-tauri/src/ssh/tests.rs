@@ -690,8 +690,51 @@ async fn changed_host_key_is_blocked_without_asking() {
         )
         .await;
 
-    assert_eq!(code_of(result), ErrorCode::HostKeyChanged);
+    let Err(error) = result else {
+        panic!("la connexion aurait dû échouer");
+    };
+    assert_eq!(error.code, ErrorCode::HostKeyChanged);
+    assert!(matches!(
+        error.message,
+        Message::HostKeyChanged { ref host, port: reported, line: Some(2), .. } if host == "127.0.0.1" && reported == port
+    ));
     assert_eq!(client.host_key_prompts(), 0);
+}
+
+#[tokio::test]
+async fn another_type_of_key_is_told_apart_from_a_new_server() {
+    let port = start_server("host_a").await;
+    let client = Client::new();
+    let target = connection(port, AuthMethod::Password, "");
+    std::fs::write(
+        &client.known_hosts,
+        format!("[127.0.0.1]:{port} ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHYV8+sWFoOS4eBtLnXZKSEL+ClVoMmEsF7EHRKu8QWCQcaSTyOE6J5BtuUBn+apMR9IBYoOfqfGkt7VL7KMb4A=\n"),
+    )
+    .expect("écriture known_hosts");
+
+    let refused = client.connect(&target, Some(PASSWORD), false).await;
+
+    assert_eq!(code_of(refused), ErrorCode::HostKeyRejected);
+    assert!(client
+        .events
+        .lock()
+        .expect("événements")
+        .iter()
+        .any(|event| matches!(
+            event,
+            SessionEvent::HostKeyPrompt { algorithm, known_algorithms: Some(known), .. }
+                if algorithm == "ssh-ed25519" && known == &["ecdsa-sha2-nistp256"]
+        )));
+
+    client
+        .connect(&target, Some(PASSWORD), true)
+        .await
+        .expect("clé acceptée");
+    client
+        .connect(&target, Some(PASSWORD), false)
+        .await
+        .expect("connexion suivante sans question");
+    assert_eq!(client.host_key_prompts(), 2);
 }
 
 #[tokio::test]

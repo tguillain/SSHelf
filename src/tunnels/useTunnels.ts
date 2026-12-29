@@ -148,6 +148,7 @@ export const useTunnels = (routeOf: (connection: Connection) => RouteResult) => 
               port: event.port,
               algorithm: event.algorithm,
               fingerprint: event.fingerprint,
+              knownAlgorithms: event.knownAlgorithms,
             },
           });
         } else if (event.kind === 'closed') {
