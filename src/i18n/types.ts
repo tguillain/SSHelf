@@ -49,6 +49,8 @@ export type Messages = {
     openSettings: (shortcut: string) => string;
   };
   settings: {
+    tabs: Record<'general' | 'terminal' | 'snippets' | 'backup', string>;
+    copyLabel: string;
     title: string;
     close: string;
     appearance: string;
@@ -342,6 +344,10 @@ export type Messages = {
   hostKey: {
     title: (host: string) => string;
     text: string;
+    otherKeyTitle: (host: string) => string;
+    otherKeyText: string;
+    knownKey: string;
+    receivedKey: string;
     algorithm: string;
     fingerprint: string;
     refuse: string;

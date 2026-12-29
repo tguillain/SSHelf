@@ -83,7 +83,9 @@ export const ServerDetail = ({ connection, jumpName, run, onConnect, onToggleTun
         <div className="detail__head">
           <div className="detail__title">
             <h1>{connection.name}</h1>
-            <div>{messages.environments[connection.environment].name}</div>
+            <div data-environment={connection.environment} className="detail__environment">
+              {messages.environments[connection.environment].name}
+            </div>
           </div>
           <button type="button" className="button button--primary button--large" onClick={onConnect}>
             {text.connect}

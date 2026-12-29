@@ -58,7 +58,7 @@ export const ConnectionRow = ({
   };
 
   return (
-    <div className={`server${isSelected ? ' server--selected' : ''}${hasMenu ? ' server--menu' : ''}`}>
+    <div data-environment={connection.environment} className={`server${isSelected ? ' server--selected' : ''}${hasMenu ? ' server--menu' : ''}`}>
       <button
         type="button"
         className="server__open"

@@ -37,9 +37,9 @@ export const installDemoBackend = (scenario: string) => {
           return Promise.reject({ code: 'hostKeyChanged', message: { key: 'hostKeyChanged', ...CHANGED_KEY } });
         }
         const { host, port, user } = connection;
-        if (scenario === 'contact') {
+        if (scenario === 'contact' || scenario === 'autrecle') {
           const { fingerprint } = CHANGED_KEY;
-          events.onmessage({ kind: 'hostKeyPrompt', host, port, algorithm: 'ssh-ed25519', fingerprint });
+          events.onmessage({ kind: 'hostKeyPrompt', host, port, algorithm: 'ssh-ed25519', fingerprint, knownAlgorithms: scenario === 'autrecle' ? ['ecdsa-sha2-nistp256'] : null });
           return new Promise(() => undefined);
         }
         if (scenario === 'motdepasse') {

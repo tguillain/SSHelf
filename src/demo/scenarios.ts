@@ -108,6 +108,10 @@ export const SCENARIOS: Record<string, (messages: Messages) => Promise<void>> = 
     await connect('web-staging-01');
     await find('.prompt');
   },
+  autrecle: async () => {
+    await connect('web-staging-01');
+    await find('.prompt');
+  },
   motdepasse: async () => {
     await connect('web-staging-01');
     await find('.prompt');

@@ -13,6 +13,10 @@ pub enum SessionEvent {
         port: u16,
         algorithm: String,
         fingerprint: String,
+        /// `None` for a server never seen. Otherwise the types of its recorded keys, empty when
+        /// they cannot be read.
+        #[serde(rename = "knownAlgorithms")]
+        known_algorithms: Option<Vec<String>>,
     },
     AuthPrompt {
         server: String,

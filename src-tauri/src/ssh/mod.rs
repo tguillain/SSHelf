@@ -6,6 +6,7 @@ mod events;
 mod handler;
 mod known_hosts_line;
 mod message;
+mod recorded_keys;
 pub mod session;
 pub mod sftp;
 mod socks;

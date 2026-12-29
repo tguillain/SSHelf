@@ -47,6 +47,8 @@ export const en: Messages = {
     openSettings: (shortcut) => `Settings (${shortcut})`,
   },
   settings: {
+    tabs: { general: 'General', terminal: 'Terminal', snippets: 'Snippets', backup: 'Backup' },
+    copyLabel: 'Copy and paste:',
     title: 'Settings',
     close: 'Close',
     appearance: 'Appearance',
@@ -363,6 +365,10 @@ export const en: Messages = {
   hostKey: {
     title: (host) => `First connection to ${host}`,
     text: 'This server is not known yet. Check that its fingerprint matches the one given by its administrator before continuing.',
+    otherKeyTitle: (host) => `Different key for ${host}`,
+    otherKeyText: 'This server is already known with another key. It may have been reinstalled, or someone may be impersonating it. Check the fingerprint with its administrator before continuing.',
+    knownKey: 'Known key',
+    receivedKey: 'Received key',
     algorithm: 'Algorithm',
     fingerprint: 'Fingerprint',
     refuse: 'Refuse',

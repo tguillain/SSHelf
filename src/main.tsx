@@ -15,8 +15,9 @@ const start = async () => {
       : null;
 
   // Imported after the demo is installed: the platform is read when these modules load.
-  const [{ App }, { LocaleProvider }, { SettingsProvider }, { isMac }] = await Promise.all([
-    import('./App'),
+  const isSettings = new URLSearchParams(window.location.search).has('settings');
+  const [Page, { LocaleProvider }, { SettingsProvider }, { isMac }] = await Promise.all([
+    isSettings ? import('./settings/SettingsWindow').then((page) => page.SettingsWindow) : import('./App').then((page) => page.App),
     import('./i18n/LocaleProvider'),
     import('./settings/SettingsProvider'),
     import('./ui/platform'),
@@ -34,7 +35,7 @@ const start = async () => {
       <StrictMode>
         <LocaleProvider>
           <SettingsProvider>
-            <App />
+            <Page />
           </SettingsProvider>
         </LocaleProvider>
       </StrictMode>,

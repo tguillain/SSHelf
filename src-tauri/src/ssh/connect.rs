@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ use super::errors::{ConnectError, ErrorCode};
 use super::events::SessionEvent;
 use super::handler::{ClientHandler, EventSink, PendingAnswers, PendingHostKeys, RemoteForwards};
 use super::message::Message;
+use super::recorded_keys;
 use crate::connections::Connection;
 
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -47,11 +48,12 @@ pub fn default_known_hosts() -> PathBuf {
         .join("known_hosts")
 }
 
-fn client_config() -> Arc<client::Config> {
+fn client_config(known_hosts: &Path, hop: &Connection) -> Arc<client::Config> {
     Arc::new(client::Config {
         keepalive_interval: Some(KEEPALIVE_INTERVAL),
         keepalive_max: KEEPALIVE_MAX,
         nodelay: true,
+        preferred: recorded_keys::preferred(known_hosts, &hop.host, hop.port),
         ..Default::default()
     })
 }
@@ -172,7 +174,7 @@ pub async fn open_authenticated(
         };
         let mut handle = tokio::time::timeout(
             HANDSHAKE_TIMEOUT,
-            client::connect_stream(client_config(), stream, handler),
+            client::connect_stream(client_config(&context.known_hosts, hop), stream, handler),
         )
         .await
         .map_err(|_| {

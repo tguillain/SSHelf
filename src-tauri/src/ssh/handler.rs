@@ -13,6 +13,7 @@ use super::errors::HandlerError;
 use super::events::SessionEvent;
 use super::known_hosts_line::file_line;
 use super::message::Message;
+use super::recorded_keys;
 
 const HOST_KEY_PROMPT_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -51,6 +52,7 @@ impl ClientHandler {
             port: self.port,
             algorithm,
             fingerprint,
+            known_algorithms: recorded_keys::algorithms(&self.known_hosts, &self.host, self.port),
         });
         let accepted = matches!(
             tokio::time::timeout(HOST_KEY_PROMPT_TIMEOUT, receiver).await,

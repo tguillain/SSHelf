@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { importSshConfig, listPrivateKeys, onOpenSettings, setMenuLocale } from './backend';
+import { importSshConfig, listPrivateKeys, onOpenSettings, openSettingsWindow, setMenuLocale } from './backend';
 import { importHosts, summarizeImport } from './connections/fromImportedHost';
 import type { Connection } from './connections/types';
 import { describeAuth, formatAddress } from './connections/environments';
@@ -36,10 +36,16 @@ import { useUpdater } from './updates/useUpdater';
 import { buildCommands } from './palette/commands';
 import { CommandPalette } from './palette/CommandPalette';
 import { useSettings } from './settings/useSettings';
+import { useShared } from './sharedState';
+import type { ImportPlan } from './backup/backup';
 import type { SnippetRequest } from './snippets/types';
 import { useSnippets } from './snippets/useSnippets';
 import { useBroadcast } from './broadcast/useBroadcast';
 import type { BroadcastInfo } from './broadcast/BroadcastStatus';
+
+type SettingsTarget = 'open' | 'newSnippet' | 'backup';
+
+const SETTINGS_TABS: Record<SettingsTarget, string> = { open: '', newSnippet: 'newSnippet', backup: 'backup' };
 
 type DialogState = {
   mode: DialogMode;
@@ -58,9 +64,21 @@ export const App = () => {
   const updater = useUpdater();
   const tunnels = useTunnels((connection) => resolveRoute(connection, connectionsById));
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [settingsView, setSettingsView] = useState<'closed' | 'open' | 'newSnippet' | 'backup'>('closed');
+  const [settingsView, setSettingsView] = useState<'closed' | SettingsTarget>('closed');
   const isSettingsOpen = settingsView !== 'closed';
-  const setSettingsOpen = (isOpen: boolean) => setSettingsView(isOpen ? 'open' : 'closed');
+  // A window of their own on macOS, a sheet of this one elsewhere.
+  const openSettings = (target: SettingsTarget = 'open') => {
+    if (!isMac) {
+      setSettingsView(target);
+      raiseLayer('settings');
+      return;
+    }
+    openSettingsWindow(SETTINGS_TABS[target], messages.settings.title).catch((error: unknown) =>
+      console.warn('Could not open the settings', error),
+    );
+  };
+  const openSettingsRef = useRef(openSettings);
+  openSettingsRef.current = openSettings;
   const [snippetRequest, setSnippetRequest] = useState<SnippetRequest | null>(null);
   const snippets = useSnippets();
   const broadcast = useBroadcast();
@@ -93,10 +111,7 @@ export const App = () => {
   }, [locale]);
 
   useEffect(() => {
-    const unlisten = onOpenSettings(() => {
-      setSettingsOpen(true);
-      raiseLayer('settings');
-    });
+    const unlisten = onOpenSettings(() => openSettingsRef.current());
     return () => {
       void unlisten.then((stop) => stop()).catch(() => undefined);
     };
@@ -145,7 +160,9 @@ export const App = () => {
       }
       if (shortcut === 'settings') {
         event.preventDefault();
-        if (!raiseLayer('settings')) {
+        if (isMac) {
+          openSettingsRef.current();
+        } else if (!raiseLayer('settings')) {
           setSettingsView((view) => (view === 'closed' ? 'open' : 'closed'));
         }
         return;
@@ -192,6 +209,12 @@ export const App = () => {
       setImportMessage(messages.app.importFailed(String(error)));
     }
   };
+
+  const importBackup = (plan: ImportPlan) => {
+    mergeConnections(plan.connections);
+    snippets.addMany(plan.snippets);
+  };
+  useShared<ImportPlan>('import', importBackup);
 
   const openServer = (connectionId: string) => {
     setSelectedId(connectionId);
@@ -351,7 +374,7 @@ export const App = () => {
           toggleSplit: sessions.toggleSplit,
           newConnection: openCreateDialog,
           importConfig: () => void handleImport(),
-          openSettings: () => setSettingsOpen(true),
+          openSettings: () => openSettings(),
           setTheme: (theme) => updateSettings({ theme }),
           switchLanguage: () => setLocale(locale === 'fr' ? 'en' : 'fr'),
           sendSnippet: (snippet, run) =>
@@ -366,10 +389,8 @@ export const App = () => {
           saveOutput: () => requestOutput('save'),
           toggleRecording: () =>
             requestOutput(activeSessionId !== null && recordingIds.has(activeSessionId) ? 'stop' : 'record'),
-          openBackup: () => setSettingsView('backup'),
-          newSnippet: () => {
-            setSettingsView('newSnippet');
-          },
+          openBackup: () => openSettings('backup'),
+          newSnippet: () => openSettings('newSnippet'),
         },
       })
     : [];
@@ -527,7 +548,7 @@ export const App = () => {
             updateState={updater.state}
             onInstallUpdate={updater.install}
             onOpenPalette={() => setPaletteOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => openSettings()}
           />
           {hasSessions && (
             <TabBar
@@ -660,6 +681,7 @@ export const App = () => {
                 host={prompt.host}
                 algorithm={prompt.algorithm}
                 fingerprint={prompt.fingerprint}
+                knownAlgorithms={prompt.knownAlgorithms}
                 onAnswer={(accept) => tunnels.answerHostKey(connection.id, accept)}
               />
             ) : prompt.kind === 'questions' ? (
@@ -710,11 +732,8 @@ export const App = () => {
           onRemoveSnippet={snippets.remove}
           connections={connections}
           highlightBackup={settingsView === 'backup'}
-          onImport={(plan) => {
-            mergeConnections(plan.connections);
-            snippets.addMany(plan.snippets);
-          }}
-          onClose={() => setSettingsOpen(false)}
+          onImport={importBackup}
+          onClose={() => setSettingsView('closed')}
         />
       )}
     </div>

@@ -104,6 +104,15 @@
   --font-ui: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
+/* A pane says its own tone, or it would take the one of the window around it. */
+[data-tone='normal'] {
+  --terminal: #1c1c1e;
+}
+
+:root[data-theme='light'] [data-tone='normal'] {
+  --terminal: #ffffff;
+}
+
 [data-tone='production'] {
   --terminal: #331719;
 }
@@ -593,6 +602,7 @@ span.update {
 }
 
 .tab__select {
+  container: tab / inline-size;
   flex: 1;
   min-width: 0;
   height: 30px;
@@ -681,6 +691,21 @@ span.update {
   border: 0;
   background: var(--accent);
   color: var(--on-accent);
+}
+
+/* No room for both: the name turns red, and "Production" is still read out. */
+@container tab (max-width: 150px) {
+  .tab__name:has(+ .tab__environment) {
+    color: var(--red);
+  }
+
+  .tab__environment {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* Narrow tab bar: the empty slot goes away so that titles keep their room. */
@@ -2374,6 +2399,280 @@ input[type='checkbox'] {
 .window-controls__button--close:hover {
   background: #c42b1c;
   color: #ffffff;
+}
+
+/* macOS: the window lets the desktop's colours through, and what floats is made of glass. */
+
+:root[data-platform='mac'] {
+  /* Sheets have the corners of the window, as the system's do. */
+  --radius-sheet: 17px;
+  --env-prod: #ff6961;
+  --env-staging: #ffb340;
+  --env-perso: #5eb0ff;
+  --paper: 74%;
+  --side: rgba(44, 44, 48, 0.3);
+}
+
+:root[data-platform='mac'][data-theme='light'] {
+  --env-prod: #c4251c;
+  --env-staging: #a65a00;
+  --env-perso: #0066cc;
+  --paper: 72%;
+  --side: rgba(255, 255, 255, 0.2);
+  --card: rgba(0, 0, 0, 0.045);
+}
+
+/* The sidebar reaches the edges of the window, whose corners are the only ones. */
+:root[data-platform='mac'] .app {
+  background: none;
+}
+
+:root[data-platform='mac'] .sidebar {
+  width: 252px;
+  margin: 0;
+  padding-top: 8px;
+  border-radius: 0;
+  border-right: 1px solid var(--separator);
+  background: var(--side);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-platform='mac'] .sidebar__header {
+  padding-left: 20px;
+}
+
+:root[data-platform='mac'] .workspace {
+  background: color-mix(in srgb, var(--terminal) var(--paper), transparent);
+}
+
+:root[data-platform='mac'] :is(.pane, .blocked) {
+  background: none;
+}
+
+/* Side by side, each pane has its own tint. */
+:root[data-platform='mac'] .workspace:has(> .workspace__panes--split) {
+  background: none;
+}
+
+:root[data-platform='mac'] .workspace__panes--split .pane {
+  background: color-mix(in srgb, var(--terminal) var(--paper), transparent);
+}
+
+:root[data-platform='mac'] .pane__screen:has(> .blocked) .pane__terminal {
+  visibility: hidden;
+}
+
+:root[data-platform='mac'] :is(.toolbar__environment, .pane-head__environment) {
+  color: var(--env-prod);
+}
+
+:root[data-platform='mac'] [data-environment='prod'] {
+  --env: var(--env-prod);
+}
+
+:root[data-platform='mac'] [data-environment='staging'] {
+  --env: var(--env-staging);
+}
+
+:root[data-platform='mac'] [data-environment='perso'] {
+  --env: var(--env-perso);
+}
+
+:root[data-platform='mac'] :is(.server__icon, .server--selected .server__icon, .detail__environment) {
+  color: var(--env);
+}
+
+:root[data-platform='mac'] .detail__environment {
+  font-weight: 600;
+}
+
+/* The system makes this glass opaque by itself when transparency is reduced. */
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  :root[data-platform='mac']
+    :is(
+      .toolbar__group,
+      .tabbar__tabs,
+      .tabbar__new,
+      .terminal-search,
+      .menu,
+      .tunnels-badge__panel,
+      .notice,
+      .palette,
+      .dialog,
+      .prompt
+    ) {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    -apple-visual-effect: -apple-system-glass-material;
+  }
+
+  :root[data-platform='mac'] {
+    --overlay: rgba(0, 0, 0, 0.3);
+  }
+
+  :root[data-platform='mac'][data-theme='light'] {
+    --overlay: rgba(0, 0, 0, 0.14);
+  }
+}
+
+/* Settings window (macOS), laid out as Safari's: tabs on top, labels to the left of one line,
+   system controls to its right. */
+
+.prefs {
+  width: 620px;
+  color: var(--text);
+}
+
+.prefs__header {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.prefs__title {
+  height: 48px;
+  font-size: 13px;
+  line-height: 52px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.prefs__tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.prefs__tab {
+  min-width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px 5px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.prefs__tab:hover {
+  background: var(--hover);
+}
+
+.prefs__tab[aria-selected='true'] {
+  background: var(--selected);
+  color: var(--focus);
+}
+
+.prefs__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 32px 26px;
+}
+
+.prefs__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.prefs__label {
+  flex: none;
+  width: 176px;
+  text-align: right;
+}
+
+.prefs__control {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.prefs__help {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.prefs__help--check {
+  margin-top: -3px;
+  padding-left: 20px;
+}
+
+.prefs__check {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.prefs__check input {
+  margin: 0;
+  align-self: center;
+}
+
+.prefs input[type='checkbox'] {
+  accent-color: auto;
+}
+
+.prefs__text {
+  width: 100%;
+}
+
+.prefs__inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prefs__value {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.prefs__button {
+  min-width: 26px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: var(--control);
+}
+
+.prefs__button:active {
+  background: var(--pressed);
+}
+
+.prefs .settings__section {
+  padding: 0;
+  background: none;
+}
+
+.prefs .settings__heading {
+  display: none;
+}
+
+.prefs .field__help {
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.prefs .snippets {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.prefs .button {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

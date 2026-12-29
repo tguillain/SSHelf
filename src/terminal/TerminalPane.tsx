@@ -28,6 +28,7 @@ import { identityOf } from '../ui/identity';
 import { matchShortcut } from './shortcuts';
 import { createSshSession, type SessionPrompt, type SshSession } from './sshSession';
 import { terminalFont } from './font';
+import { redrawGlyphs, shareGlyphs } from './glyphCache';
 import { TERMINAL_FONT, terminalTheme } from './terminalTheme';
 import { TerminalSearch, type SearchDirection } from './TerminalSearch';
 
@@ -189,6 +190,8 @@ export const TerminalPane = ({
       cursorStyle: 'block',
       scrollback: 10000,
       macOptionClickForcesSelection: true,
+      // The pane draws the background, which lets the window's glass through on macOS.
+      allowTransparency: true,
       theme: terminalTheme(themeRef.current, connectionRef.current.environment),
     });
     const fit = new FitAddon();
@@ -198,6 +201,7 @@ export const TerminalPane = ({
     terminal.loadAddon(new WebLinksAddon(openLink));
     acceptRemoteCopies(terminal);
     terminal.open(container);
+    const unshareGlyphs = shareGlyphs(terminal);
     try {
       const webgl = new WebglAddon();
       webgl.onContextLoss(() => webgl.dispose());
@@ -217,7 +221,7 @@ export const TerminalPane = ({
         }
         terminal.options.fontFamily = 'monospace';
         terminal.options.fontFamily = TERMINAL_FONT;
-        terminal.clearTextureAtlas();
+        redrawGlyphs();
         if (container.offsetParent !== null) {
           fit.fit();
         }
@@ -295,6 +299,7 @@ export const TerminalPane = ({
       container.removeEventListener('contextmenu', handleContextMenu);
       onWriterChangeRef.current(null);
       session.dispose();
+      unshareGlyphs();
       terminal.dispose();
       terminalRef.current = null;
       fitRef.current = null;
@@ -349,7 +354,7 @@ export const TerminalPane = ({
   return (
     <section
       className={`pane${isVisible ? ' pane--visible' : ''}${isFocused ? ' pane--focused' : ''}`}
-      data-tone={connection.environment === 'prod' ? 'production' : undefined}
+      data-tone={connection.environment === 'prod' ? 'production' : 'normal'}
       aria-label={label}
       aria-hidden={!isVisible}
     >
@@ -393,6 +398,7 @@ export const TerminalPane = ({
                 host={prompt.host}
                 algorithm={prompt.algorithm}
                 fingerprint={prompt.fingerprint}
+                knownAlgorithms={prompt.knownAlgorithms}
                 onAnswer={(accept) => sessionRef.current?.answerHostKey(accept)}
               />
             ) : prompt.kind === 'questions' ? (

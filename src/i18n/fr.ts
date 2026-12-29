@@ -48,7 +48,9 @@ export const fr: Messages = {
     openSettings: (shortcut) => `Paramètres (${shortcut})`,
   },
   settings: {
-    title: 'Paramètres',
+    tabs: { general: 'Général', terminal: 'Terminal', snippets: 'Snippets', backup: 'Sauvegarde' },
+    copyLabel: 'Copier et coller :',
+    title: 'Réglages',
     close: 'Fermer',
     appearance: 'Apparence',
     theme: 'Thème',
@@ -366,6 +368,10 @@ export const fr: Messages = {
   hostKey: {
     title: (host) => `Premier contact avec ${host}`,
     text: 'Ce serveur n’est pas encore connu. Vérifiez que son empreinte correspond à celle communiquée par l’administrateur avant de continuer.',
+    otherKeyTitle: (host) => `Autre clé pour ${host}`,
+    otherKeyText: 'Ce serveur est déjà connu avec une autre clé. Il a peut-être été réinstallé, ou quelqu’un se fait passer pour lui. Vérifiez l’empreinte auprès de l’administrateur avant de continuer.',
+    knownKey: 'Clé connue',
+    receivedKey: 'Clé reçue',
     algorithm: 'Algorithme',
     fingerprint: 'Empreinte',
     refuse: 'Refuser',

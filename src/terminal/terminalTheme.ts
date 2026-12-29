@@ -2,8 +2,9 @@ import type { ITheme } from '@xterm/xterm';
 import type { Environment } from '../connections/types';
 import type { ResolvedTheme } from '../settings/types';
 
-// The terminal background is the window background: it also shows under the
-// toolbar and the tabs, so these two values must match --terminal in styles.css.
+// The pane draws the background, under the toolbar and the tabs too. The terminal is transparent
+// over it, but still needs its colour to keep the text readable: these two values must match
+// --terminal in styles.css.
 const BACKGROUNDS: Record<ResolvedTheme, { normal: string; production: string }> = {
   dark: { normal: '#1C1C1E', production: '#331719' },
   light: { normal: '#FFFFFF', production: '#FAE6E3' },
@@ -65,7 +66,7 @@ const PALETTES: Record<ResolvedTheme, ITheme> = { dark: DARK_PALETTE, light: LIG
 
 export const terminalTheme = (theme: ResolvedTheme, environment: Environment): ITheme => ({
   ...PALETTES[theme],
-  background: BACKGROUNDS[theme][environment === 'prod' ? 'production' : 'normal'],
+  background: `${BACKGROUNDS[theme][environment === 'prod' ? 'production' : 'normal']}00`,
 });
 
 export const TERMINAL_FONT = '"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace';

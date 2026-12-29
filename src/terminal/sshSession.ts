@@ -34,7 +34,7 @@ const NEWLINE = '\r\n';
 export type SecretKind = 'password' | 'passphrase';
 
 export type SessionPrompt =
-  | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'hostKey'; host: string; port: number; algorithm: string; fingerprint: string; knownAlgorithms: string[] | null }
   | { kind: 'secret'; secretKind: SecretKind; message: BackendMessage; connectionId: string }
   | { kind: 'questions'; server: string; name: string; instructions: string; questions: AuthQuestion[] };
 
@@ -172,6 +172,7 @@ export const createSshSession = (
           port: event.port,
           algorithm: event.algorithm,
           fingerprint: event.fingerprint,
+          knownAlgorithms: event.knownAlgorithms,
         });
       } else {
         if (phase === 'connected' && isDropped(event.reason)) {
